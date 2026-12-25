@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Compare US HDHP+HSA vs PPO annual out-of-pocket cost curves from $0 to $50,000 with employer match and tax savings. 100% local, zero lead-gen.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="US Health Plan Showdown — HDHP+HSA vs PPO">
+  <meta property="og:description" content="Plot total annual cost curves from $0 to $50k comparing HDHP+HSA (with employer match and tax savings) vs PPO. 100% local, offline-ready.">
+  <title>US Health Plan Showdown</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong dir="ltr">US Health Plan Showdown</strong>
+        <small id="version" dir="ltr"></small>
+      </div>
+      <div class="top-actions">
+        <button id="shareBtn" type="button" aria-label="Copy shareable link">Share</button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span>Something went wrong while rendering. Your saved numbers may be invalid.</span>
+      <button id="recoverBtn" type="button">Reset &amp; reload</button>
+    </div>
+
+    <section class="toolbar" aria-label="Coverage tier and presets">
+      <div class="segmented" role="group" aria-label="Coverage tier">
+        <button id="tierSelf" type="button" aria-pressed="true">Self-Only</button>
+        <button id="tierFamily" type="button" aria-pressed="false">Family</button>
+      </div>
+      <span id="irsCapBadge" class="irs-badge">2026 IRS HSA limit: $4,400</span>
+      <div class="toolbar-actions">
+        <button id="presetBtn" type="button" class="ghost-btn">2026 sample</button>
+        <button id="resetBtn" type="button" class="ghost-btn danger-text">Zero out</button>
+      </div>
+    </section>
+
+    <section class="card chart-card" aria-label="Annual cost comparison">
+      <div class="verdict-row">
+        <div>
+          <span class="eyebrow">HDHP+HSA vs PPO ($0–$50k medical spend)</span>
+          <h1 id="verdictText" class="verdict-title">Loading comparison…</h1>
+        </div>
+        <span id="breakEvenPill" class="breakeven-pill">Break-even: —</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi kpi-hdhp">
+          <span class="kpi-label">HDHP + HSA net</span>
+          <output id="kpiHdhp" class="kpi-value" dir="ltr">$0</output>
+          <small id="kpiHdhpSub" class="kpi-sub">at $0 medical</small>
+        </div>
+        <div class="kpi kpi-ppo">
+          <span class="kpi-label">PPO total</span>
+          <output id="kpiPpo" class="kpi-value" dir="ltr">$0</output>
+          <small id="kpiPpoSub" class="kpi-sub">at $0 medical</small>
+        </div>
+        <div class="kpi kpi-delta">
+          <span id="kpiDeltaLabel" class="kpi-label">Annual difference</span>
+          <output id="kpiDelta" class="kpi-value" dir="ltr">$0</output>
+          <small id="kpiDeltaSub" class="kpi-sub">—</small>
+        </div>
+      </div>
+
+      <div class="legend" aria-hidden="true">
+        <span class="legend-item"><span class="swatch swatch-hdhp"></span>HDHP + HSA (net after match &amp; tax)</span>
+        <span class="legend-item"><span class="swatch swatch-ppo"></span>PPO (premium + out-of-pocket)</span>
+      </div>
+
+      <div class="chart-wrap">
+        <svg id="costChart" viewBox="0 0 680 300" role="img" aria-label="Annual total out-of-pocket cost curves from $0 to $50,000"></svg>
+      </div>
+
+      <div class="scrubber">
+        <div class="scrubber-top">
+          <label for="spendRange">Annual gross medical bills</label>
+          <div class="currency-wrap">
+            <span aria-hidden="true">$</span>
+            <input id="spendInput" type="number" inputmode="numeric" min="0" max="50000" step="250" value="4500" aria-label="Annual gross medical bills in dollars">
+          </div>
+        </div>
+        <input id="spendRange" type="range" min="0" max="50000" step="250" value="4500" aria-label="Slide annual medical bills from $0 to $50,000">
+        <div class="chips" role="group" aria-label="Medical spend presets">
+          <button type="button" data-spend="0">$0</button>
+          <button type="button" data-spend="3000">$3k</button>
+          <button type="button" data-spend="10000">$10k</button>
+          <button type="button" data-spend="25000">$25k</button>
+          <button type="button" data-spend="50000">$50k</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="plans-grid" aria-label="Plan inputs">
+      <div class="card plan-card plan-hdhp">
+        <div class="plan-head">
+          <h2><span class="dot dot-hdhp" aria-hidden="true"></span>HDHP + HSA</h2>
+          <small id="hdhpAnnualOut" class="annual-note">$1,320/yr premium</small>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>Monthly premium ($)</span>
+            <input id="hdhpMonthly" type="number" inputmode="decimal" min="0" max="15000" step="10">
+          </label>
+          <label class="field">
+            <span>Annual deductible ($)</span>
+            <input id="hdhpDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+          <label class="field">
+            <span>Coinsurance (%)</span>
+            <input id="hdhpCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
+          </label>
+          <label class="field">
+            <span>Out-of-pocket max ($)</span>
+            <input id="hdhpOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+          <label class="field">
+            <span>Employer HSA match ($/yr)</span>
+            <input id="hdhpEmployerHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
+          </label>
+          <label class="field">
+            <span class="label-with-btn">
+              <span>Your HSA ($/yr)</span>
+              <button id="fillMaxHsa" type="button" class="mini-btn" title="Fill remaining 2026 IRS HSA room">Max</button>
+            </span>
+            <input id="hdhpYourHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
+          </label>
+          <label class="field field-wide">
+            <span class="label-with-btn">
+              <span>Marginal tax rate (%) — Fed + 7.65% FICA + State</span>
+              <output id="hdhpTaxSaveOut" class="tax-pill">Saves $0/yr</output>
+            </span>
+            <input id="hdhpTaxRate" type="number" inputmode="decimal" min="0" max="60" step="0.25">
+          </label>
+        </div>
+        <ul id="hdhpWarnings" class="warn-list" hidden></ul>
+      </div>
+
+      <div class="card plan-card plan-ppo">
+        <div class="plan-head">
+          <h2><span class="dot dot-ppo" aria-hidden="true"></span>PPO</h2>
+          <small id="ppoAnnualOut" class="annual-note">$3,360/yr premium</small>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>Monthly premium ($)</span>
+            <input id="ppoMonthly" type="number" inputmode="decimal" min="0" max="15000" step="10">
+          </label>
+          <label class="field">
+            <span>Annual deductible ($)</span>
+            <input id="ppoDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+          <label class="field">
+            <span>Coinsurance (%)</span>
+            <input id="ppoCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
+          </label>
+          <label class="field">
+            <span>Out-of-pocket max ($)</span>
+            <input id="ppoOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+        </div>
+        <p class="ppo-note">PPO plans are modeled with premiums + deductible + coinsurance up to the out-of-pocket maximum (no HSA tax deduction).</p>
+        <ul id="ppoWarnings" class="warn-list" hidden></ul>
+      </div>
+    </section>
+
+    <section class="card breakdown-card" aria-label="Itemized cost breakdown">
+      <div class="breakdown-head">
+        <h2>Breakdown at <span id="breakdownSpendLabel">$4,500</span> gross medical spend</h2>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Line item</th>
+              <th>HDHP + HSA</th>
+              <th>PPO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Annual premiums (12 mo)</td>
+              <td id="rowHdhpPrem">$0</td>
+              <td id="rowPpoPrem">$0</td>
+            </tr>
+            <tr>
+              <td>Medical out-of-pocket paid</td>
+              <td id="rowHdhpMed">$0</td>
+              <td id="rowPpoMed">$0</td>
+            </tr>
+            <tr>
+              <td>Employer HSA contribution</td>
+              <td id="rowHdhpEmp" class="credit">$0</td>
+              <td class="muted">$0</td>
+            </tr>
+            <tr>
+              <td>HSA payroll tax savings</td>
+              <td id="rowHdhpTax" class="credit">$0</td>
+              <td class="muted">$0</td>
+            </tr>
+            <tr class="total-row">
+              <td>Net annual cost</td>
+              <td id="rowHdhpNet">$0</td>
+              <td id="rowPpoNet">$0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="disclaimer">
+      <strong>Local estimate only — not official tax, legal, or medical advice.</strong>
+      All calculations run 100% locally in your browser with zero uploads or lead-gen.
+      2026 HSA &amp; HDHP statutory limits reflect <strong>IRS Rev. Proc. 2025-19</strong> ($4,400 self-only / $8,750 family; +$1,000 age 55+ catch-up; HDHP min deductible $1,700 / $3,400; HDHP OOP max $8,500 / $17,000).
+      Assumes in-network covered services, paycheck Section 125 HSA deductions (federal + FICA + state), and excludes flat copay overrides or HSA investment compounding.
+    </p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastMsg"></span>
+    <button id="undoBtn" type="button" hidden>Undo</button>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3>Preferences &amp; US Scope</h3>
+      <label class="toggle-row">
+        <input id="age55Toggle" type="checkbox">
+        <span>Age 55+ HSA catch-up (+$1,000/yr IRS limit)</span>
+      </label>
+      <p class="help-note"><strong>US-only (en-US):</strong> Built specifically for US employer &amp; ACA HDHP+HSA vs PPO plans. All numbers stay on your device.</p>
+    </section>
+
+    <section class="help-section">
+      <h3>How the comparison works</h3>
+      <p><strong>Cost curve ($0–$50k):</strong> Plots annual premiums plus your out-of-pocket share (100% up to the deductible, then coinsurance until the out-of-pocket maximum).</p>
+      <p><strong>HSA employer match &amp; tax savings:</strong> Subtracts employer HSA deposits and your payroll HSA tax savings (<em>eligible personal HSA × marginal rate</em>) from HDHP total cost.</p>
+      <p><strong>2026 IRS HSA limits:</strong> Under <strong>IRS Rev. Proc. 2025-19</strong>, combined employer + employee contributions cap at <strong>$4,400</strong> (self-only) or <strong>$8,750</strong> (family), plus <strong>$1,000</strong> if age 55+.</p>
+      <p><strong>Break-even &amp; sharing:</strong> Exact crossover spends are solved analytically across piecewise-linear segments. Tap <strong>Share</strong> to copy a link encoding your scenario in the URL fragment (never sent to a server).</p>
+      <p><strong>Disclaimer:</strong> Local estimate only — not official tax, legal, or medical advice.</p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="us-plan-showdown.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-plan-showdown&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>

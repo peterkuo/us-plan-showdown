@@ -1,0 +1,309 @@
+'use strict';
+
+// 2026 IRS Revenue Procedure 2025-19 statutory HSA & HDHP limits.
+const IRS_2026 = Object.freeze({
+  self: Object.freeze({ hsaLimit: 4400, hdhpMinDeductible: 1700, hdhpMaxOop: 8500 }),
+  family: Object.freeze({ hsaLimit: 8750, hdhpMinDeductible: 3400, hdhpMaxOop: 17000 }),
+  catchUp55: 1000,
+  maxSpend: 50000
+});
+
+const PRESETS = Object.freeze({
+  self: Object.freeze({
+    tier: 'self',
+    age55Plus: false,
+    spend: 4500,
+    hdhp: Object.freeze({
+      monthlyPremium: 110,
+      deductible: 2000,
+      coinsurance: 20,
+      oopMax: 5000,
+      employerHsa: 750,
+      yourHsa: 3650,
+      taxRate: 29.65
+    }),
+    ppo: Object.freeze({
+      monthlyPremium: 280,
+      deductible: 750,
+      coinsurance: 20,
+      oopMax: 4000
+    })
+  }),
+  family: Object.freeze({
+    tier: 'family',
+    age55Plus: false,
+    spend: 8500,
+    hdhp: Object.freeze({
+      monthlyPremium: 290,
+      deductible: 4000,
+      coinsurance: 20,
+      oopMax: 10000,
+      employerHsa: 1500,
+      yourHsa: 7250,
+      taxRate: 29.65
+    }),
+    ppo: Object.freeze({
+      monthlyPremium: 680,
+      deductible: 1500,
+      coinsurance: 20,
+      oopMax: 8000
+    })
+  })
+});
+
+function defaultState(tier = 'self') {
+  const preset = PRESETS[tier === 'family' ? 'family' : 'self'];
+  return {
+    schemaVersion: 1,
+    tier: preset.tier,
+    age55Plus: preset.age55Plus,
+    spend: preset.spend,
+    hdhp: { ...preset.hdhp },
+    ppo: { ...preset.ppo }
+  };
+}
+
+function clampNum(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeState(raw) {
+  const tier = raw && raw.tier === 'family' ? 'family' : 'self';
+  const base = defaultState(tier);
+  if (!raw || typeof raw !== 'object') return base;
+  const h = raw.hdhp && typeof raw.hdhp === 'object' ? raw.hdhp : {};
+  const p = raw.ppo && typeof raw.ppo === 'object' ? raw.ppo : {};
+  return {
+    schemaVersion: 1,
+    tier,
+    age55Plus: Boolean(raw.age55Plus),
+    spend: Math.round(clampNum(raw.spend, 0, IRS_2026.maxSpend, base.spend)),
+    hdhp: {
+      monthlyPremium: clampNum(h.monthlyPremium, 0, 15000, base.hdhp.monthlyPremium),
+      deductible: clampNum(h.deductible, 0, 50000, base.hdhp.deductible),
+      coinsurance: clampNum(h.coinsurance, 0, 100, base.hdhp.coinsurance),
+      oopMax: clampNum(h.oopMax, 0, 50000, base.hdhp.oopMax),
+      employerHsa: clampNum(h.employerHsa, 0, 25000, base.hdhp.employerHsa),
+      yourHsa: clampNum(h.yourHsa, 0, 25000, base.hdhp.yourHsa),
+      taxRate: clampNum(h.taxRate, 0, 60, base.hdhp.taxRate)
+    },
+    ppo: {
+      monthlyPremium: clampNum(p.monthlyPremium, 0, 15000, base.ppo.monthlyPremium),
+      deductible: clampNum(p.deductible, 0, 50000, base.ppo.deductible),
+      coinsurance: clampNum(p.coinsurance, 0, 100, base.ppo.coinsurance),
+      oopMax: clampNum(p.oopMax, 0, 50000, base.ppo.oopMax)
+    }
+  };
+}
+
+function getHsaCap(state) {
+  const limits = IRS_2026[state.tier === 'family' ? 'family' : 'self'];
+  return limits.hsaLimit + (state.age55Plus ? IRS_2026.catchUp55 : 0);
+}
+
+function planMedicalOop(plan, spend) {
+  const m = Math.max(0, Number(spend) || 0);
+  const d = Math.max(0, plan.deductible);
+  const o = Math.max(d, plan.oopMax);
+  const c = Math.min(1, Math.max(0, plan.coinsurance / 100));
+  if (m <= d) return m;
+  return Math.min(o, d + c * (m - d));
+}
+
+function capSpendPoint(plan) {
+  const d = Math.max(0, plan.deductible);
+  const o = Math.max(d, plan.oopMax);
+  const c = Math.min(1, Math.max(0, plan.coinsurance / 100));
+  if (c <= 0 || o <= d) return null;
+  const point = d + (o - d) / c;
+  return point > 0 && point < IRS_2026.maxSpend ? point : null;
+}
+
+function evaluateAtSpend(state, spend) {
+  const s = sanitizeState(state);
+  const m = clampNum(spend, 0, IRS_2026.maxSpend, s.spend);
+  const hsaCap = getHsaCap(s);
+  const totalHsa = s.hdhp.employerHsa + s.hdhp.yourHsa;
+  const excessHsa = Math.max(0, totalHsa - hsaCap);
+  const eligibleYourHsa = Math.min(s.hdhp.yourHsa, Math.max(0, hsaCap - s.hdhp.employerHsa));
+  const hsaTaxSavings = eligibleYourHsa * (s.hdhp.taxRate / 100);
+
+  const hdhpPremium = s.hdhp.monthlyPremium * 12;
+  const hdhpMedical = planMedicalOop(s.hdhp, m);
+  const hdhpNet = hdhpPremium + hdhpMedical - s.hdhp.employerHsa - hsaTaxSavings;
+
+  const ppoPremium = s.ppo.monthlyPremium * 12;
+  const ppoMedical = planMedicalOop(s.ppo, m);
+  const ppoNet = ppoPremium + ppoMedical;
+
+  return {
+    spend: m,
+    hsaCap,
+    totalHsa,
+    excessHsa,
+    eligibleYourHsa,
+    hsaTaxSavings,
+    hdhpPremium,
+    hdhpMedical,
+    hdhpEmployerHsa: s.hdhp.employerHsa,
+    hdhpNet,
+    ppoPremium,
+    ppoMedical,
+    ppoNet,
+    delta: ppoNet - hdhpNet // Positive means HDHP+HSA saves money over PPO.
+  };
+}
+
+function analyzeCurves(state) {
+  const s = sanitizeState(state);
+  const rawPts = [0, IRS_2026.maxSpend, s.hdhp.deductible, s.ppo.deductible, capSpendPoint(s.hdhp), capSpendPoint(s.ppo)]
+    .filter(v => v !== null && Number.isFinite(v) && v >= 0 && v <= IRS_2026.maxSpend);
+  rawPts.sort((a, b) => a - b);
+
+  const xs = [];
+  for (const x of rawPts) {
+    if (!xs.length || Math.abs(x - xs[xs.length - 1]) > 1e-4) xs.push(x);
+  }
+
+  const points = xs.map(x => {
+    const r = evaluateAtSpend(s, x);
+    return { spend: x, hdhp: r.hdhpNet, ppo: r.ppoNet, diff: r.hdhpNet - r.ppoNet };
+  });
+
+  const breakEvens = [];
+  const segments = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const da = a.diff;
+    const db = b.diff;
+    if ((da < -1e-6 && db > 1e-6) || (da > 1e-6 && db < -1e-6)) {
+      const t = -da / (db - da);
+      const cross = a.spend + t * (b.spend - a.spend);
+      if (cross > 1 && cross < IRS_2026.maxSpend - 1) breakEvens.push(cross);
+    } else if (i > 0 && Math.abs(da) <= 1e-6 && Math.abs(db) > 1e-6) {
+      const prevDiff = points[i - 1].diff;
+      if ((prevDiff < -1e-6 && db > 1e-6) || (prevDiff > 1e-6 && db < -1e-6)) {
+        breakEvens.push(a.spend);
+      }
+    }
+    const mid = evaluateAtSpend(s, (a.spend + b.spend) / 2);
+    const winner = mid.delta > 1e-4 ? 'hdhp' : mid.delta < -1e-4 ? 'ppo' : 'tie';
+    if (!segments.length || segments[segments.length - 1].winner !== winner) {
+      segments.push({ start: a.spend, end: b.spend, winner });
+    } else {
+      segments[segments.length - 1].end = b.spend;
+    }
+  }
+
+  const minCost = Math.min(...points.map(p => Math.min(p.hdhp, p.ppo)));
+  const maxCost = Math.max(...points.map(p => Math.max(p.hdhp, p.ppo)));
+  const activeSegments = segments.filter(seg => seg.winner !== 'tie');
+  let overallWinner = 'tie';
+  if (activeSegments.length === 1) overallWinner = activeSegments[0].winner;
+  else if (activeSegments.length > 1) overallWinner = 'mixed';
+
+  return {
+    points,
+    breakEvens,
+    segments,
+    overallWinner,
+    minCost,
+    maxCost
+  };
+}
+
+function getWarnings(state) {
+  const s = sanitizeState(state);
+  const limits = IRS_2026[s.tier === 'family' ? 'family' : 'self'];
+  const cap = getHsaCap(s);
+  const hdhpWarnings = [];
+  const ppoWarnings = [];
+
+  if (s.hdhp.deductible < limits.hdhpMinDeductible) {
+    hdhpWarnings.push(`Deductible is below 2026 IRS HSA-eligible HDHP minimum ($${limits.hdhpMinDeductible.toLocaleString('en-US')}).`);
+  }
+  if (s.hdhp.oopMax > limits.hdhpMaxOop) {
+    hdhpWarnings.push(`OOP max exceeds 2026 IRS HDHP cap ($${limits.hdhpMaxOop.toLocaleString('en-US')}).`);
+  }
+  if (s.hdhp.oopMax < s.hdhp.deductible) {
+    hdhpWarnings.push('OOP max is below deductible; calculation clamps effective OOP max to deductible.');
+  }
+  const totalHsa = s.hdhp.employerHsa + s.hdhp.yourHsa;
+  if (totalHsa > cap) {
+    hdhpWarnings.push(`Combined HSA ($${Math.round(totalHsa).toLocaleString('en-US')}) exceeds 2026 IRS cap ($${cap.toLocaleString('en-US')}); tax savings capped at eligible room.`);
+  }
+  if (s.ppo.oopMax < s.ppo.deductible) {
+    ppoWarnings.push('OOP max is below deductible; calculation clamps effective OOP max to deductible.');
+  }
+  return { hdhpWarnings, ppoWarnings };
+}
+
+function encodeStateHash(state) {
+  const s = sanitizeState(state);
+  const params = new URLSearchParams({
+    tier: s.tier,
+    m: String(s.spend),
+    hp: String(s.hdhp.monthlyPremium),
+    hd: String(s.hdhp.deductible),
+    hc: String(s.hdhp.coinsurance),
+    ho: String(s.hdhp.oopMax),
+    he: String(s.hdhp.employerHsa),
+    hy: String(s.hdhp.yourHsa),
+    ht: String(s.hdhp.taxRate),
+    pp: String(s.ppo.monthlyPremium),
+    pd: String(s.ppo.deductible),
+    pc: String(s.ppo.coinsurance),
+    po: String(s.ppo.oopMax),
+    c55: s.age55Plus ? '1' : '0'
+  });
+  return '#' + params.toString();
+}
+
+function decodeStateHash(hashStr) {
+  if (!hashStr || typeof hashStr !== 'string') return null;
+  const clean = hashStr.startsWith('#') ? hashStr.slice(1) : hashStr;
+  if (!clean) return null;
+  const params = new URLSearchParams(clean);
+  if (!params.has('hp') && !params.has('pp') && !params.has('tier')) return null;
+  const tier = params.get('tier') === 'family' ? 'family' : 'self';
+  const base = defaultState(tier);
+  return sanitizeState({
+    tier,
+    age55Plus: params.get('c55') === '1',
+    spend: params.has('m') ? params.get('m') : base.spend,
+    hdhp: {
+      monthlyPremium: params.has('hp') ? params.get('hp') : base.hdhp.monthlyPremium,
+      deductible: params.has('hd') ? params.get('hd') : base.hdhp.deductible,
+      coinsurance: params.has('hc') ? params.get('hc') : base.hdhp.coinsurance,
+      oopMax: params.has('ho') ? params.get('ho') : base.hdhp.oopMax,
+      employerHsa: params.has('he') ? params.get('he') : base.hdhp.employerHsa,
+      yourHsa: params.has('hy') ? params.get('hy') : base.hdhp.yourHsa,
+      taxRate: params.has('ht') ? params.get('ht') : base.hdhp.taxRate
+    },
+    ppo: {
+      monthlyPremium: params.has('pp') ? params.get('pp') : base.ppo.monthlyPremium,
+      deductible: params.has('pd') ? params.get('pd') : base.ppo.deductible,
+      coinsurance: params.has('pc') ? params.get('pc') : base.ppo.coinsurance,
+      oopMax: params.has('po') ? params.get('po') : base.ppo.oopMax
+    }
+  });
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    IRS_2026,
+    PRESETS,
+    defaultState,
+    sanitizeState,
+    getHsaCap,
+    planMedicalOop,
+    evaluateAtSpend,
+    analyzeCurves,
+    getWarnings,
+    encodeStateHash,
+    decodeStateHash
+  };
+}

@@ -1,0 +1,1708 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Compare US HDHP+HSA vs PPO annual out-of-pocket cost curves from $0 to $50,000 with employer match and tax savings. 100% local, zero lead-gen.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="US Health Plan Showdown — HDHP+HSA vs PPO">
+  <meta property="og:description" content="Plot total annual cost curves from $0 to $50k comparing HDHP+HSA (with employer match and tax savings) vs PPO. 100% local, offline-ready.">
+  <title>US Health Plan Showdown</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #2c382f;
+  --muted: #5a665d;
+  --accent: #345747;
+  --accent-soft: #e6eee9;
+  --ppo: #9a4f28;
+  --ppo-soft: #f5ebe4;
+  --line: #dfdfd4;
+  --warn-bg: #fcf3e3;
+  --warn-ink: #6e4409;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+main {
+  width: min(100%, 60rem);
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.brand strong { font-size: 1.12rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.brand small { color: var(--muted); font-size: 0.85rem; }
+.top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+button, select, input[type="number"], #offline {
+  font: inherit;
+  color: inherit;
+  border-radius: var(--radius);
+  touch-action: manipulation;
+}
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+button:hover { background: #efede3; }
+button:active { filter: brightness(0.94); }
+:focus-visible { outline: 3px solid #246454; outline-offset: 2px; }
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+}
+#shareBtn {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 500;
+}
+#shareBtn:hover { filter: brightness(1.06); background: var(--accent); }
+#help { font-weight: 600; background: #e8e6dc; }
+
+.error-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid #e7cfa3;
+}
+.error-banner[hidden] { display: none; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.segmented {
+  display: inline-flex;
+  background: #e8e6dc;
+  padding: 3px;
+  border-radius: var(--radius);
+  gap: 3px;
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(44, 56, 47, 0.1);
+}
+.irs-badge {
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: auto;
+}
+.toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ghost-btn { background: transparent; border-color: var(--line); font-size: 0.92rem; }
+.danger-text { color: #8a3122; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.verdict-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.eyebrow {
+  display: block;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.verdict-title {
+  margin: 2px 0 0;
+  font-size: clamp(1.08rem, 2.5vw, 1.32rem);
+  font-weight: 600;
+  line-height: 1.3;
+  min-height: 1.3em;
+}
+.breakeven-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #efede3;
+  font-size: 0.86rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kpi {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fbfaf4;
+  display: grid;
+  gap: 2px;
+}
+.kpi-hdhp { border-left: 4px solid var(--accent); }
+.kpi-ppo { border-left: 4px solid var(--ppo); }
+.kpi-delta { border-left: 4px solid #6b756d; }
+.kpi-label { font-size: 0.82rem; color: var(--muted); }
+.kpi-value {
+  font-size: clamp(1.18rem, 3vw, 1.55rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.kpi-sub { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 20px; height: 3px; border-radius: 2px; }
+.swatch-hdhp { background: var(--accent); }
+.swatch-ppo {
+  background: repeating-linear-gradient(90deg, var(--ppo) 0 6px, transparent 6px 10px);
+}
+
+.chart-wrap {
+  width: 100%;
+  margin-bottom: 10px;
+}
+#costChart {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+#costChart text {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.scrubber {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.scrubber-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scrubber-top label { font-weight: 500; font-size: 0.94rem; }
+.currency-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 2px 8px;
+}
+.currency-wrap input {
+  width: 6.2rem;
+  border: 0;
+  background: transparent;
+  padding: 6px 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-height: 36px;
+}
+input[type="range"] {
+  width: 100%;
+  min-height: 36px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  min-height: 36px;
+  min-width: 52px;
+  padding: 4px 10px;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  background: #f2f0e6;
+}
+.chips button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.plan-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot-hdhp { background: var(--accent); }
+.dot-ppo { background: var(--ppo); }
+.annual-note { color: var(--muted); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+.field > span { color: var(--muted); font-weight: 500; }
+.field-wide { grid-column: 1 / -1; }
+.label-with-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mini-btn {
+  min-width: 44px;
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #c5d6cc;
+}
+.tax-pill {
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.field input {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.98rem;
+}
+
+.ppo-note {
+  margin: 12px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.warn-list {
+  margin: 10px 0 0;
+  padding: 8px 12px 8px 24px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 0.83rem;
+}
+.warn-list[hidden] { display: none; }
+
+.breakdown-head h2 { margin: 0 0 10px; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.table-scroll { width: 100%; overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.93rem;
+}
+th, td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; font-size: 0.84rem; }
+.credit { color: var(--accent); }
+.muted { color: var(--muted); }
+.total-row td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--line); padding-top: 10px; }
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--muted);
+  padding: 4px 2px 10px;
+}
+
+.toast {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  z-index: 40;
+}
+.toast[hidden] { display: none; }
+.toast button {
+  min-height: 30px;
+  min-width: 44px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 0.84rem;
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 31rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #262d294d; }
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+dialog h2 { margin: 0; }
+dialog h3 { margin: 1rem 0 0.35rem; font-size: 0.98rem; }
+dialog p { margin-top: 0.25rem; font-size: 0.92rem; }
+.help-section { border-bottom: 1px solid var(--line); padding-bottom: 0.65rem; margin-bottom: 0.65rem; }
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+.toggle-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.help-note { color: var(--muted); }
+
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: 0.92rem; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center; }
+footer a, summary { color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#update[hidden] { display: none; }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: #e5e5dc; overflow-wrap: anywhere; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.94rem; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.94rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center; font: inherit; color: inherit;
+  background: var(--line, #e5e5dc); text-decoration: none; padding: 8px 12px; border-radius: 12px;
+  min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#pastVersions a:active { opacity: 0.72; }
+
+@media (max-width: 820px) {
+  .plans-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .field-grid { grid-template-columns: 1fr; }
+  .card { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong dir="ltr">US Health Plan Showdown</strong>
+        <small id="version" dir="ltr"></small>
+      </div>
+      <div class="top-actions">
+        <button id="shareBtn" type="button" aria-label="Copy shareable link">Share</button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span>Something went wrong while rendering. Your saved numbers may be invalid.</span>
+      <button id="recoverBtn" type="button">Reset &amp; reload</button>
+    </div>
+
+    <section class="toolbar" aria-label="Coverage tier and presets">
+      <div class="segmented" role="group" aria-label="Coverage tier">
+        <button id="tierSelf" type="button" aria-pressed="true">Self-Only</button>
+        <button id="tierFamily" type="button" aria-pressed="false">Family</button>
+      </div>
+      <span id="irsCapBadge" class="irs-badge">2026 IRS HSA limit: $4,400</span>
+      <div class="toolbar-actions">
+        <button id="presetBtn" type="button" class="ghost-btn">2026 sample</button>
+        <button id="resetBtn" type="button" class="ghost-btn danger-text">Zero out</button>
+      </div>
+    </section>
+
+    <section class="card chart-card" aria-label="Annual cost comparison">
+      <div class="verdict-row">
+        <div>
+          <span class="eyebrow">HDHP+HSA vs PPO ($0–$50k medical spend)</span>
+          <h1 id="verdictText" class="verdict-title">Loading comparison…</h1>
+        </div>
+        <span id="breakEvenPill" class="breakeven-pill">Break-even: —</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi kpi-hdhp">
+          <span class="kpi-label">HDHP + HSA net</span>
+          <output id="kpiHdhp" class="kpi-value" dir="ltr">$0</output>
+          <small id="kpiHdhpSub" class="kpi-sub">at $0 medical</small>
+        </div>
+        <div class="kpi kpi-ppo">
+          <span class="kpi-label">PPO total</span>
+          <output id="kpiPpo" class="kpi-value" dir="ltr">$0</output>
+          <small id="kpiPpoSub" class="kpi-sub">at $0 medical</small>
+        </div>
+        <div class="kpi kpi-delta">
+          <span id="kpiDeltaLabel" class="kpi-label">Annual difference</span>
+          <output id="kpiDelta" class="kpi-value" dir="ltr">$0</output>
+          <small id="kpiDeltaSub" class="kpi-sub">—</small>
+        </div>
+      </div>
+
+      <div class="legend" aria-hidden="true">
+        <span class="legend-item"><span class="swatch swatch-hdhp"></span>HDHP + HSA (net after match &amp; tax)</span>
+        <span class="legend-item"><span class="swatch swatch-ppo"></span>PPO (premium + out-of-pocket)</span>
+      </div>
+
+      <div class="chart-wrap">
+        <svg id="costChart" viewBox="0 0 680 300" role="img" aria-label="Annual total out-of-pocket cost curves from $0 to $50,000"></svg>
+      </div>
+
+      <div class="scrubber">
+        <div class="scrubber-top">
+          <label for="spendRange">Annual gross medical bills</label>
+          <div class="currency-wrap">
+            <span aria-hidden="true">$</span>
+            <input id="spendInput" type="number" inputmode="numeric" min="0" max="50000" step="250" value="4500" aria-label="Annual gross medical bills in dollars">
+          </div>
+        </div>
+        <input id="spendRange" type="range" min="0" max="50000" step="250" value="4500" aria-label="Slide annual medical bills from $0 to $50,000">
+        <div class="chips" role="group" aria-label="Medical spend presets">
+          <button type="button" data-spend="0">$0</button>
+          <button type="button" data-spend="3000">$3k</button>
+          <button type="button" data-spend="10000">$10k</button>
+          <button type="button" data-spend="25000">$25k</button>
+          <button type="button" data-spend="50000">$50k</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="plans-grid" aria-label="Plan inputs">
+      <div class="card plan-card plan-hdhp">
+        <div class="plan-head">
+          <h2><span class="dot dot-hdhp" aria-hidden="true"></span>HDHP + HSA</h2>
+          <small id="hdhpAnnualOut" class="annual-note">$1,320/yr premium</small>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>Monthly premium ($)</span>
+            <input id="hdhpMonthly" type="number" inputmode="decimal" min="0" max="15000" step="10">
+          </label>
+          <label class="field">
+            <span>Annual deductible ($)</span>
+            <input id="hdhpDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+          <label class="field">
+            <span>Coinsurance (%)</span>
+            <input id="hdhpCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
+          </label>
+          <label class="field">
+            <span>Out-of-pocket max ($)</span>
+            <input id="hdhpOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+          <label class="field">
+            <span>Employer HSA match ($/yr)</span>
+            <input id="hdhpEmployerHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
+          </label>
+          <label class="field">
+            <span class="label-with-btn">
+              <span>Your HSA ($/yr)</span>
+              <button id="fillMaxHsa" type="button" class="mini-btn" title="Fill remaining 2026 IRS HSA room">Max</button>
+            </span>
+            <input id="hdhpYourHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
+          </label>
+          <label class="field field-wide">
+            <span class="label-with-btn">
+              <span>Marginal tax rate (%) — Fed + 7.65% FICA + State</span>
+              <output id="hdhpTaxSaveOut" class="tax-pill">Saves $0/yr</output>
+            </span>
+            <input id="hdhpTaxRate" type="number" inputmode="decimal" min="0" max="60" step="0.25">
+          </label>
+        </div>
+        <ul id="hdhpWarnings" class="warn-list" hidden></ul>
+      </div>
+
+      <div class="card plan-card plan-ppo">
+        <div class="plan-head">
+          <h2><span class="dot dot-ppo" aria-hidden="true"></span>PPO</h2>
+          <small id="ppoAnnualOut" class="annual-note">$3,360/yr premium</small>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>Monthly premium ($)</span>
+            <input id="ppoMonthly" type="number" inputmode="decimal" min="0" max="15000" step="10">
+          </label>
+          <label class="field">
+            <span>Annual deductible ($)</span>
+            <input id="ppoDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+          <label class="field">
+            <span>Coinsurance (%)</span>
+            <input id="ppoCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
+          </label>
+          <label class="field">
+            <span>Out-of-pocket max ($)</span>
+            <input id="ppoOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
+          </label>
+        </div>
+        <p class="ppo-note">PPO plans are modeled with premiums + deductible + coinsurance up to the out-of-pocket maximum (no HSA tax deduction).</p>
+        <ul id="ppoWarnings" class="warn-list" hidden></ul>
+      </div>
+    </section>
+
+    <section class="card breakdown-card" aria-label="Itemized cost breakdown">
+      <div class="breakdown-head">
+        <h2>Breakdown at <span id="breakdownSpendLabel">$4,500</span> gross medical spend</h2>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Line item</th>
+              <th>HDHP + HSA</th>
+              <th>PPO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Annual premiums (12 mo)</td>
+              <td id="rowHdhpPrem">$0</td>
+              <td id="rowPpoPrem">$0</td>
+            </tr>
+            <tr>
+              <td>Medical out-of-pocket paid</td>
+              <td id="rowHdhpMed">$0</td>
+              <td id="rowPpoMed">$0</td>
+            </tr>
+            <tr>
+              <td>Employer HSA contribution</td>
+              <td id="rowHdhpEmp" class="credit">$0</td>
+              <td class="muted">$0</td>
+            </tr>
+            <tr>
+              <td>HSA payroll tax savings</td>
+              <td id="rowHdhpTax" class="credit">$0</td>
+              <td class="muted">$0</td>
+            </tr>
+            <tr class="total-row">
+              <td>Net annual cost</td>
+              <td id="rowHdhpNet">$0</td>
+              <td id="rowPpoNet">$0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="disclaimer">
+      <strong>Local estimate only — not official tax, legal, or medical advice.</strong>
+      All calculations run 100% locally in your browser with zero uploads or lead-gen.
+      2026 HSA &amp; HDHP statutory limits reflect <strong>IRS Rev. Proc. 2025-19</strong> ($4,400 self-only / $8,750 family; +$1,000 age 55+ catch-up; HDHP min deductible $1,700 / $3,400; HDHP OOP max $8,500 / $17,000).
+      Assumes in-network covered services, paycheck Section 125 HSA deductions (federal + FICA + state), and excludes flat copay overrides or HSA investment compounding.
+    </p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastMsg"></span>
+    <button id="undoBtn" type="button" hidden>Undo</button>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3>Preferences &amp; US Scope</h3>
+      <label class="toggle-row">
+        <input id="age55Toggle" type="checkbox">
+        <span>Age 55+ HSA catch-up (+$1,000/yr IRS limit)</span>
+      </label>
+      <p class="help-note"><strong>US-only (en-US):</strong> Built specifically for US employer &amp; ACA HDHP+HSA vs PPO plans. All numbers stay on your device.</p>
+    </section>
+
+    <section class="help-section">
+      <h3>How the comparison works</h3>
+      <p><strong>Cost curve ($0–$50k):</strong> Plots annual premiums plus your out-of-pocket share (100% up to the deductible, then coinsurance until the out-of-pocket maximum).</p>
+      <p><strong>HSA employer match &amp; tax savings:</strong> Subtracts employer HSA deposits and your payroll HSA tax savings (<em>eligible personal HSA × marginal rate</em>) from HDHP total cost.</p>
+      <p><strong>2026 IRS HSA limits:</strong> Under <strong>IRS Rev. Proc. 2025-19</strong>, combined employer + employee contributions cap at <strong>$4,400</strong> (self-only) or <strong>$8,750</strong> (family), plus <strong>$1,000</strong> if age 55+.</p>
+      <p><strong>Break-even &amp; sharing:</strong> Exact crossover spends are solved analytically across piecewise-linear segments. Tap <strong>Share</strong> to copy a link encoding your scenario in the URL fragment (never sent to a server).</p>
+      <p><strong>Disclaimer:</strong> Local estimate only — not official tax, legal, or medical advice.</p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-plan-showdown&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// (A) Hard region-locked app (US): en-US only; unsupported browser locales safely fall back to English.
+const messages = {
+  "en": {
+    "name": "English (US)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "US (en-US)",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// 2026 IRS Revenue Procedure 2025-19 statutory HSA & HDHP limits.
+const IRS_2026 = Object.freeze({
+  self: Object.freeze({ hsaLimit: 4400, hdhpMinDeductible: 1700, hdhpMaxOop: 8500 }),
+  family: Object.freeze({ hsaLimit: 8750, hdhpMinDeductible: 3400, hdhpMaxOop: 17000 }),
+  catchUp55: 1000,
+  maxSpend: 50000
+});
+
+const PRESETS = Object.freeze({
+  self: Object.freeze({
+    tier: 'self',
+    age55Plus: false,
+    spend: 4500,
+    hdhp: Object.freeze({
+      monthlyPremium: 110,
+      deductible: 2000,
+      coinsurance: 20,
+      oopMax: 5000,
+      employerHsa: 750,
+      yourHsa: 3650,
+      taxRate: 29.65
+    }),
+    ppo: Object.freeze({
+      monthlyPremium: 280,
+      deductible: 750,
+      coinsurance: 20,
+      oopMax: 4000
+    })
+  }),
+  family: Object.freeze({
+    tier: 'family',
+    age55Plus: false,
+    spend: 8500,
+    hdhp: Object.freeze({
+      monthlyPremium: 290,
+      deductible: 4000,
+      coinsurance: 20,
+      oopMax: 10000,
+      employerHsa: 1500,
+      yourHsa: 7250,
+      taxRate: 29.65
+    }),
+    ppo: Object.freeze({
+      monthlyPremium: 680,
+      deductible: 1500,
+      coinsurance: 20,
+      oopMax: 8000
+    })
+  })
+});
+
+function defaultState(tier = 'self') {
+  const preset = PRESETS[tier === 'family' ? 'family' : 'self'];
+  return {
+    schemaVersion: 1,
+    tier: preset.tier,
+    age55Plus: preset.age55Plus,
+    spend: preset.spend,
+    hdhp: { ...preset.hdhp },
+    ppo: { ...preset.ppo }
+  };
+}
+
+function clampNum(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeState(raw) {
+  const tier = raw && raw.tier === 'family' ? 'family' : 'self';
+  const base = defaultState(tier);
+  if (!raw || typeof raw !== 'object') return base;
+  const h = raw.hdhp && typeof raw.hdhp === 'object' ? raw.hdhp : {};
+  const p = raw.ppo && typeof raw.ppo === 'object' ? raw.ppo : {};
+  return {
+    schemaVersion: 1,
+    tier,
+    age55Plus: Boolean(raw.age55Plus),
+    spend: Math.round(clampNum(raw.spend, 0, IRS_2026.maxSpend, base.spend)),
+    hdhp: {
+      monthlyPremium: clampNum(h.monthlyPremium, 0, 15000, base.hdhp.monthlyPremium),
+      deductible: clampNum(h.deductible, 0, 50000, base.hdhp.deductible),
+      coinsurance: clampNum(h.coinsurance, 0, 100, base.hdhp.coinsurance),
+      oopMax: clampNum(h.oopMax, 0, 50000, base.hdhp.oopMax),
+      employerHsa: clampNum(h.employerHsa, 0, 25000, base.hdhp.employerHsa),
+      yourHsa: clampNum(h.yourHsa, 0, 25000, base.hdhp.yourHsa),
+      taxRate: clampNum(h.taxRate, 0, 60, base.hdhp.taxRate)
+    },
+    ppo: {
+      monthlyPremium: clampNum(p.monthlyPremium, 0, 15000, base.ppo.monthlyPremium),
+      deductible: clampNum(p.deductible, 0, 50000, base.ppo.deductible),
+      coinsurance: clampNum(p.coinsurance, 0, 100, base.ppo.coinsurance),
+      oopMax: clampNum(p.oopMax, 0, 50000, base.ppo.oopMax)
+    }
+  };
+}
+
+function getHsaCap(state) {
+  const limits = IRS_2026[state.tier === 'family' ? 'family' : 'self'];
+  return limits.hsaLimit + (state.age55Plus ? IRS_2026.catchUp55 : 0);
+}
+
+function planMedicalOop(plan, spend) {
+  const m = Math.max(0, Number(spend) || 0);
+  const d = Math.max(0, plan.deductible);
+  const o = Math.max(d, plan.oopMax);
+  const c = Math.min(1, Math.max(0, plan.coinsurance / 100));
+  if (m <= d) return m;
+  return Math.min(o, d + c * (m - d));
+}
+
+function capSpendPoint(plan) {
+  const d = Math.max(0, plan.deductible);
+  const o = Math.max(d, plan.oopMax);
+  const c = Math.min(1, Math.max(0, plan.coinsurance / 100));
+  if (c <= 0 || o <= d) return null;
+  const point = d + (o - d) / c;
+  return point > 0 && point < IRS_2026.maxSpend ? point : null;
+}
+
+function evaluateAtSpend(state, spend) {
+  const s = sanitizeState(state);
+  const m = clampNum(spend, 0, IRS_2026.maxSpend, s.spend);
+  const hsaCap = getHsaCap(s);
+  const totalHsa = s.hdhp.employerHsa + s.hdhp.yourHsa;
+  const excessHsa = Math.max(0, totalHsa - hsaCap);
+  const eligibleYourHsa = Math.min(s.hdhp.yourHsa, Math.max(0, hsaCap - s.hdhp.employerHsa));
+  const hsaTaxSavings = eligibleYourHsa * (s.hdhp.taxRate / 100);
+
+  const hdhpPremium = s.hdhp.monthlyPremium * 12;
+  const hdhpMedical = planMedicalOop(s.hdhp, m);
+  const hdhpNet = hdhpPremium + hdhpMedical - s.hdhp.employerHsa - hsaTaxSavings;
+
+  const ppoPremium = s.ppo.monthlyPremium * 12;
+  const ppoMedical = planMedicalOop(s.ppo, m);
+  const ppoNet = ppoPremium + ppoMedical;
+
+  return {
+    spend: m,
+    hsaCap,
+    totalHsa,
+    excessHsa,
+    eligibleYourHsa,
+    hsaTaxSavings,
+    hdhpPremium,
+    hdhpMedical,
+    hdhpEmployerHsa: s.hdhp.employerHsa,
+    hdhpNet,
+    ppoPremium,
+    ppoMedical,
+    ppoNet,
+    delta: ppoNet - hdhpNet // Positive means HDHP+HSA saves money over PPO.
+  };
+}
+
+function analyzeCurves(state) {
+  const s = sanitizeState(state);
+  const rawPts = [0, IRS_2026.maxSpend, s.hdhp.deductible, s.ppo.deductible, capSpendPoint(s.hdhp), capSpendPoint(s.ppo)]
+    .filter(v => v !== null && Number.isFinite(v) && v >= 0 && v <= IRS_2026.maxSpend);
+  rawPts.sort((a, b) => a - b);
+
+  const xs = [];
+  for (const x of rawPts) {
+    if (!xs.length || Math.abs(x - xs[xs.length - 1]) > 1e-4) xs.push(x);
+  }
+
+  const points = xs.map(x => {
+    const r = evaluateAtSpend(s, x);
+    return { spend: x, hdhp: r.hdhpNet, ppo: r.ppoNet, diff: r.hdhpNet - r.ppoNet };
+  });
+
+  const breakEvens = [];
+  const segments = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const da = a.diff;
+    const db = b.diff;
+    if ((da < -1e-6 && db > 1e-6) || (da > 1e-6 && db < -1e-6)) {
+      const t = -da / (db - da);
+      const cross = a.spend + t * (b.spend - a.spend);
+      if (cross > 1 && cross < IRS_2026.maxSpend - 1) breakEvens.push(cross);
+    } else if (i > 0 && Math.abs(da) <= 1e-6 && Math.abs(db) > 1e-6) {
+      const prevDiff = points[i - 1].diff;
+      if ((prevDiff < -1e-6 && db > 1e-6) || (prevDiff > 1e-6 && db < -1e-6)) {
+        breakEvens.push(a.spend);
+      }
+    }
+    const mid = evaluateAtSpend(s, (a.spend + b.spend) / 2);
+    const winner = mid.delta > 1e-4 ? 'hdhp' : mid.delta < -1e-4 ? 'ppo' : 'tie';
+    if (!segments.length || segments[segments.length - 1].winner !== winner) {
+      segments.push({ start: a.spend, end: b.spend, winner });
+    } else {
+      segments[segments.length - 1].end = b.spend;
+    }
+  }
+
+  const minCost = Math.min(...points.map(p => Math.min(p.hdhp, p.ppo)));
+  const maxCost = Math.max(...points.map(p => Math.max(p.hdhp, p.ppo)));
+  const activeSegments = segments.filter(seg => seg.winner !== 'tie');
+  let overallWinner = 'tie';
+  if (activeSegments.length === 1) overallWinner = activeSegments[0].winner;
+  else if (activeSegments.length > 1) overallWinner = 'mixed';
+
+  return {
+    points,
+    breakEvens,
+    segments,
+    overallWinner,
+    minCost,
+    maxCost
+  };
+}
+
+function getWarnings(state) {
+  const s = sanitizeState(state);
+  const limits = IRS_2026[s.tier === 'family' ? 'family' : 'self'];
+  const cap = getHsaCap(s);
+  const hdhpWarnings = [];
+  const ppoWarnings = [];
+
+  if (s.hdhp.deductible < limits.hdhpMinDeductible) {
+    hdhpWarnings.push(`Deductible is below 2026 IRS HSA-eligible HDHP minimum ($${limits.hdhpMinDeductible.toLocaleString('en-US')}).`);
+  }
+  if (s.hdhp.oopMax > limits.hdhpMaxOop) {
+    hdhpWarnings.push(`OOP max exceeds 2026 IRS HDHP cap ($${limits.hdhpMaxOop.toLocaleString('en-US')}).`);
+  }
+  if (s.hdhp.oopMax < s.hdhp.deductible) {
+    hdhpWarnings.push('OOP max is below deductible; calculation clamps effective OOP max to deductible.');
+  }
+  const totalHsa = s.hdhp.employerHsa + s.hdhp.yourHsa;
+  if (totalHsa > cap) {
+    hdhpWarnings.push(`Combined HSA ($${Math.round(totalHsa).toLocaleString('en-US')}) exceeds 2026 IRS cap ($${cap.toLocaleString('en-US')}); tax savings capped at eligible room.`);
+  }
+  if (s.ppo.oopMax < s.ppo.deductible) {
+    ppoWarnings.push('OOP max is below deductible; calculation clamps effective OOP max to deductible.');
+  }
+  return { hdhpWarnings, ppoWarnings };
+}
+
+function encodeStateHash(state) {
+  const s = sanitizeState(state);
+  const params = new URLSearchParams({
+    tier: s.tier,
+    m: String(s.spend),
+    hp: String(s.hdhp.monthlyPremium),
+    hd: String(s.hdhp.deductible),
+    hc: String(s.hdhp.coinsurance),
+    ho: String(s.hdhp.oopMax),
+    he: String(s.hdhp.employerHsa),
+    hy: String(s.hdhp.yourHsa),
+    ht: String(s.hdhp.taxRate),
+    pp: String(s.ppo.monthlyPremium),
+    pd: String(s.ppo.deductible),
+    pc: String(s.ppo.coinsurance),
+    po: String(s.ppo.oopMax),
+    c55: s.age55Plus ? '1' : '0'
+  });
+  return '#' + params.toString();
+}
+
+function decodeStateHash(hashStr) {
+  if (!hashStr || typeof hashStr !== 'string') return null;
+  const clean = hashStr.startsWith('#') ? hashStr.slice(1) : hashStr;
+  if (!clean) return null;
+  const params = new URLSearchParams(clean);
+  if (!params.has('hp') && !params.has('pp') && !params.has('tier')) return null;
+  const tier = params.get('tier') === 'family' ? 'family' : 'self';
+  const base = defaultState(tier);
+  return sanitizeState({
+    tier,
+    age55Plus: params.get('c55') === '1',
+    spend: params.has('m') ? params.get('m') : base.spend,
+    hdhp: {
+      monthlyPremium: params.has('hp') ? params.get('hp') : base.hdhp.monthlyPremium,
+      deductible: params.has('hd') ? params.get('hd') : base.hdhp.deductible,
+      coinsurance: params.has('hc') ? params.get('hc') : base.hdhp.coinsurance,
+      oopMax: params.has('ho') ? params.get('ho') : base.hdhp.oopMax,
+      employerHsa: params.has('he') ? params.get('he') : base.hdhp.employerHsa,
+      yourHsa: params.has('hy') ? params.get('hy') : base.hdhp.yourHsa,
+      taxRate: params.has('ht') ? params.get('ht') : base.hdhp.taxRate
+    },
+    ppo: {
+      monthlyPremium: params.has('pp') ? params.get('pp') : base.ppo.monthlyPremium,
+      deductible: params.has('pd') ? params.get('pd') : base.ppo.deductible,
+      coinsurance: params.has('pc') ? params.get('pc') : base.ppo.coinsurance,
+      oopMax: params.has('po') ? params.get('po') : base.ppo.oopMax
+    }
+  });
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    IRS_2026,
+    PRESETS,
+    defaultState,
+    sanitizeState,
+    getHsaCap,
+    planMedicalOop,
+    evaluateAtSpend,
+    analyzeCurves,
+    getWarnings,
+    encodeStateHash,
+    decodeStateHash
+  };
+}
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const STORAGE_KEY = 'us-plan-showdown.state';
+  const LANG_KEY = 'us-plan-showdown.language';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const language = el('language');
+  const dialog = document.querySelector('dialog');
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+
+  el('version').textContent = RELEASE + ' · Beta by TaiOne';
+  const activeVerEl = el('activeVersion');
+  if (activeVerEl) activeVerEl.textContent = RELEASE + ' · Beta';
+
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+  function translate() {
+    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    const t = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    language.options[0].textContent = t.auto;
+    language.value = choice || 'auto';
+    for (const id of ['language', 'help', 'close']) {
+      const node = el(id);
+      if (node && t[id]) node.setAttribute('aria-label', t[id]);
+    }
+    for (const node of document.querySelectorAll('[data-text]')) {
+      if (t[node.dataset.text]) node.textContent = t[node.dataset.text];
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'us-plan-showdown', v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(LANG_KEY, choice);
+      else localStorage.removeItem(LANG_KEY);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+  el('help').onclick = () => dialog.showModal();
+  translate();
+
+  // Global error recovery escape hatch.
+  const errorBanner = el('errorBanner');
+  function showRecoverableError() {
+    if (errorBanner) errorBanner.hidden = false;
+  }
+  window.addEventListener('error', showRecoverableError);
+  window.addEventListener('unhandledrejection', showRecoverableError);
+  el('recoverBtn').onclick = () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    state = defaultState('self');
+    if (errorBanner) errorBanner.hidden = true;
+    syncInputsFromState();
+    render();
+    showToast('Reset to default 2026 sample');
+  };
+
+  function loadInitialState() {
+    const fromHash = decodeStateHash(location.hash);
+    if (fromHash) return fromHash;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return sanitizeState(JSON.parse(raw));
+    } catch {}
+    return defaultState('self');
+  }
+
+  function saveState(s) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
+  }
+
+  let state = loadInitialState();
+  let undoState = null;
+  let toastTimer = null;
+
+  function showToast(msg, canUndo = false) {
+    const toast = el('toast');
+    const msgEl = el('toastMsg');
+    const undoBtn = el('undoBtn');
+    if (!toast || !msgEl || !undoBtn) return;
+    msgEl.textContent = msg;
+    undoBtn.hidden = !canUndo;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+      undoState = null;
+    }, canUndo ? 4200 : 1800);
+  }
+
+  el('undoBtn').onclick = () => {
+    if (!undoState) return;
+    state = sanitizeState(undoState);
+    undoState = null;
+    el('toast').hidden = true;
+    saveState(state);
+    syncInputsFromState();
+    render();
+  };
+
+  const fmtMoney = n => {
+    const rounded = Math.round(n);
+    const abs = Math.abs(rounded).toLocaleString('en-US');
+    return rounded < 0 ? '-$' + abs : '$' + abs;
+  };
+  const fmtShortMoney = n => {
+    const rounded = Math.round(n);
+    const abs = Math.abs(rounded);
+    const prefix = rounded < 0 ? '-$' : '$';
+    if (abs >= 1000) {
+      const k = abs / 1000;
+      return prefix + (Number.isInteger(k) ? k : k.toFixed(1)) + 'k';
+    }
+    return prefix + abs;
+  };
+
+  const inputBindings = [
+    ['hdhpMonthly', ['hdhp', 'monthlyPremium']],
+    ['hdhpDeductible', ['hdhp', 'deductible']],
+    ['hdhpCoinsurance', ['hdhp', 'coinsurance']],
+    ['hdhpOopMax', ['hdhp', 'oopMax']],
+    ['hdhpEmployerHsa', ['hdhp', 'employerHsa']],
+    ['hdhpYourHsa', ['hdhp', 'yourHsa']],
+    ['hdhpTaxRate', ['hdhp', 'taxRate']],
+    ['ppoMonthly', ['ppo', 'monthlyPremium']],
+    ['ppoDeductible', ['ppo', 'deductible']],
+    ['ppoCoinsurance', ['ppo', 'coinsurance']],
+    ['ppoOopMax', ['ppo', 'oopMax']]
+  ];
+
+  function syncInputsFromState() {
+    el('tierSelf').setAttribute('aria-pressed', String(state.tier === 'self'));
+    el('tierFamily').setAttribute('aria-pressed', String(state.tier === 'family'));
+    el('age55Toggle').checked = Boolean(state.age55Plus);
+    el('spendRange').value = String(state.spend);
+    el('spendInput').value = String(state.spend);
+    for (const [id, [group, key]] of inputBindings) {
+      el(id).value = String(state[group][key]);
+    }
+  }
+
+  function svgEl(tag, attrs = {}, text = '') {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function niceStep(span) {
+    if (span <= 0) return 1000;
+    const raw = span / 4;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const norm = raw / mag;
+    const step = norm <= 1.5 ? 1 : norm <= 3 ? 2 : norm <= 7 ? 5 : 10;
+    return step * mag;
+  }
+
+  let chartGeom = { padL: 64, padR: 22, width: 680 };
+
+  function renderChart(analysis, currentEval) {
+    const svg = el('costChart');
+    const W = 680, H = 300;
+    const padL = 64, padR = 22, padT = 22, padB = 40;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    chartGeom = { padL, padR, width: W };
+
+    const rawMin = Math.min(0, analysis.minCost);
+    const rawMax = Math.max(2000, analysis.maxCost);
+    const step = niceStep(rawMax - rawMin);
+    const yMin = Math.floor(rawMin / step) * step;
+    const yMax = Math.ceil(rawMax / step) * step || step * 4;
+
+    const xOf = spend => padL + (spend / IRS_2026.maxSpend) * plotW;
+    const yOf = cost => padT + ((yMax - cost) / (yMax - yMin)) * plotH;
+
+    const nodes = [];
+
+    // Gridlines Y
+    for (let yVal = yMin; yVal <= yMax + 0.5; yVal += step) {
+      const py = yOf(yVal);
+      const isZero = Math.abs(yVal) < 0.5;
+      nodes.push(svgEl('line', {
+        x1: padL, y1: py, x2: W - padR, y2: py,
+        stroke: isZero ? '#b7b9ad' : '#e8e6dc',
+        'stroke-width': isZero ? 1.25 : 1
+      }));
+      nodes.push(svgEl('text', {
+        x: padL - 8, y: py + 4,
+        'text-anchor': 'end', fill: '#5a665d', 'font-size': 12
+      }, fmtShortMoney(yVal)));
+    }
+
+    // Gridlines X ($0 to $50k)
+    for (let xVal = 0; xVal <= IRS_2026.maxSpend; xVal += 10000) {
+      const px = xOf(xVal);
+      nodes.push(svgEl('line', {
+        x1: px, y1: padT, x2: px, y2: H - padB,
+        stroke: '#eceae0', 'stroke-width': 1
+      }));
+      nodes.push(svgEl('text', {
+        x: px, y: H - padB + 18,
+        'text-anchor': xVal === 0 ? 'start' : xVal === 50000 ? 'end' : 'middle',
+        fill: '#5a665d', 'font-size': 12
+      }, xVal === 0 ? '$0' : '$' + (xVal / 1000) + 'k'));
+    }
+
+    // Axis title X
+    nodes.push(svgEl('text', {
+      x: padL + plotW / 2, y: H - 4,
+      'text-anchor': 'middle', fill: '#5a665d', 'font-size': 11.5
+    }, 'Annual Gross Medical Bills'));
+
+    // Curves
+    const ppoPts = analysis.points.map(p => `${xOf(p.spend).toFixed(1)},${yOf(p.ppo).toFixed(1)}`).join(' ');
+    const hdhpPts = analysis.points.map(p => `${xOf(p.spend).toFixed(1)},${yOf(p.hdhp).toFixed(1)}`).join(' ');
+
+    nodes.push(svgEl('polyline', {
+      points: ppoPts, fill: 'none', stroke: '#9a4f28',
+      'stroke-width': 2.75, 'stroke-dasharray': '7 5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    }));
+    nodes.push(svgEl('polyline', {
+      points: hdhpPts, fill: 'none', stroke: '#345747',
+      'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    }));
+
+    // Break-even markers
+    for (const bx of analysis.breakEvens) {
+      const bEval = evaluateAtSpend(state, bx);
+      const px = xOf(bx);
+      const py = yOf(bEval.hdhpNet);
+      nodes.push(svgEl('line', {
+        x1: px, y1: padT, x2: px, y2: H - padB,
+        stroke: '#6b756d', 'stroke-width': 1.25, 'stroke-dasharray': '3 3'
+      }));
+      nodes.push(svgEl('circle', {
+        cx: px, cy: py, r: 4.5, fill: '#fffef9', stroke: '#2c382f', 'stroke-width': 2
+      }));
+      const labelX = Math.min(W - padR - 46, Math.max(padL + 46, px));
+      nodes.push(svgEl('text', {
+        x: labelX, y: padT - 6, 'text-anchor': 'middle',
+        fill: '#2c382f', 'font-size': 11.5, 'font-weight': '600'
+      }, 'Even ' + fmtShortMoney(bx)));
+    }
+
+    // Current spend scrubber hairline + dual points
+    const sx = xOf(currentEval.spend);
+    const syHdhp = yOf(currentEval.hdhpNet);
+    const syPpo = yOf(currentEval.ppoNet);
+    nodes.push(svgEl('line', {
+      x1: sx, y1: padT, x2: sx, y2: H - padB,
+      stroke: '#2c382f', 'stroke-width': 1.5, opacity: 0.45
+    }));
+    nodes.push(svgEl('circle', {
+      cx: sx, cy: syPpo, r: 5.5, fill: '#9a4f28', stroke: '#fffef9', 'stroke-width': 2
+    }));
+    nodes.push(svgEl('circle', {
+      cx: sx, cy: syHdhp, r: 6, fill: '#345747', stroke: '#fffef9', 'stroke-width': 2
+    }));
+
+    svg.replaceChildren(...nodes);
+  }
+
+  function renderWarnings(listId, items) {
+    const ul = el(listId);
+    ul.replaceChildren();
+    for (const msg of items) {
+      const li = document.createElement('li');
+      li.textContent = msg;
+      ul.append(li);
+    }
+    ul.hidden = items.length === 0;
+  }
+
+  function render() {
+    const ev = evaluateAtSpend(state, state.spend);
+    const analysis = analyzeCurves(state);
+    const warns = getWarnings(state);
+
+    el('irsCapBadge').textContent = `2026 IRS HSA limit: ${fmtMoney(ev.hsaCap)}`;
+    el('hdhpAnnualOut').textContent = `${fmtMoney(ev.hdhpPremium)}/yr premium`;
+    el('ppoAnnualOut').textContent = `${fmtMoney(ev.ppoPremium)}/yr premium`;
+    el('hdhpTaxSaveOut').textContent = `Saves ${fmtMoney(ev.hsaTaxSavings)}/yr`;
+
+    // Verdict text & break-even pill
+    if (analysis.overallWinner === 'hdhp') {
+      el('verdictText').textContent = 'HDHP + HSA wins across the entire $0–$50k range';
+    } else if (analysis.overallWinner === 'ppo') {
+      el('verdictText').textContent = 'PPO wins across the entire $0–$50k range';
+    } else if (analysis.overallWinner === 'tie') {
+      el('verdictText').textContent = 'Both plans cost the exact same across $0–$50k';
+    } else {
+      const parts = analysis.segments
+        .filter(seg => seg.winner !== 'tie')
+        .map(seg => `${seg.winner === 'hdhp' ? 'HDHP+HSA' : 'PPO'} (${fmtShortMoney(seg.start)}–${fmtShortMoney(seg.end)})`);
+      el('verdictText').textContent = 'Winner shifts: ' + parts.join(' → ');
+    }
+
+    if (analysis.breakEvens.length) {
+      el('breakEvenPill').textContent = 'Break-even: ' + analysis.breakEvens.map(fmtMoney).join(' · ');
+    } else {
+      el('breakEvenPill').textContent = 'No crossover ($0–$50k)';
+    }
+
+    const spendLabel = `at ${fmtMoney(ev.spend)} medical`;
+    el('kpiHdhp').textContent = fmtMoney(ev.hdhpNet);
+    el('kpiHdhpSub').textContent = spendLabel;
+    el('kpiPpo').textContent = fmtMoney(ev.ppoNet);
+    el('kpiPpoSub').textContent = spendLabel;
+
+    if (Math.abs(ev.delta) < 0.5) {
+      el('kpiDeltaLabel').textContent = 'Annual difference';
+      el('kpiDelta').textContent = '$0';
+      el('kpiDeltaSub').textContent = 'Exact tie at this spend';
+    } else if (ev.delta > 0) {
+      el('kpiDeltaLabel').textContent = 'HDHP + HSA saves';
+      el('kpiDelta').textContent = fmtMoney(ev.delta);
+      el('kpiDeltaSub').textContent = 'lower net cost vs PPO';
+    } else {
+      el('kpiDeltaLabel').textContent = 'PPO saves';
+      el('kpiDelta').textContent = fmtMoney(-ev.delta);
+      el('kpiDeltaSub').textContent = 'lower net cost vs HDHP+HSA';
+    }
+
+    // Breakdown table
+    el('breakdownSpendLabel').textContent = fmtMoney(ev.spend);
+    el('rowHdhpPrem').textContent = fmtMoney(ev.hdhpPremium);
+    el('rowPpoPrem').textContent = fmtMoney(ev.ppoPremium);
+    el('rowHdhpMed').textContent = fmtMoney(ev.hdhpMedical);
+    el('rowPpoMed').textContent = fmtMoney(ev.ppoMedical);
+    el('rowHdhpEmp').textContent = ev.hdhpEmployerHsa > 0 ? '-' + fmtMoney(ev.hdhpEmployerHsa) : '$0';
+    el('rowHdhpTax').textContent = ev.hsaTaxSavings > 0 ? '-' + fmtMoney(ev.hsaTaxSavings) : '$0';
+    el('rowHdhpNet').textContent = fmtMoney(ev.hdhpNet);
+    el('rowPpoNet').textContent = fmtMoney(ev.ppoNet);
+
+    // Chip pressed states
+    for (const chip of document.querySelectorAll('.chips button')) {
+      chip.setAttribute('aria-pressed', String(Number(chip.dataset.spend) === Math.round(state.spend)));
+    }
+
+    renderWarnings('hdhpWarnings', warns.hdhpWarnings);
+    renderWarnings('ppoWarnings', warns.ppoWarnings);
+    renderChart(analysis, ev);
+  }
+
+  function commitState(next) {
+    state = sanitizeState(next);
+    saveState(state);
+    render();
+  }
+
+  // Bind numeric inputs
+  for (const [id, [group, key]] of inputBindings) {
+    el(id).addEventListener('input', e => {
+      const val = e.target.value;
+      if (val === '' || val === '-') return;
+      const num = Number(val);
+      if (!Number.isFinite(num)) return;
+      state[group][key] = num;
+      state = sanitizeState(state);
+      saveState(state);
+      render();
+    });
+    el(id).addEventListener('blur', () => syncInputsFromState());
+  }
+
+  function setSpend(val) {
+    const num = Math.round(Math.min(IRS_2026.maxSpend, Math.max(0, Number(val) || 0)));
+    state.spend = num;
+    el('spendRange').value = String(num);
+    el('spendInput').value = String(num);
+    saveState(state);
+    render();
+  }
+
+  el('spendRange').addEventListener('input', e => setSpend(e.target.value));
+  el('spendInput').addEventListener('input', e => {
+    if (e.target.value === '') return;
+    setSpend(e.target.value);
+  });
+  el('spendInput').addEventListener('blur', () => {
+    el('spendInput').value = String(state.spend);
+  });
+
+  for (const chip of document.querySelectorAll('.chips button')) {
+    chip.onclick = () => setSpend(Number(chip.dataset.spend));
+  }
+
+  // Direct pointer scrubbing on the SVG chart
+  const chart = el('costChart');
+  let scrubbing = false;
+  function scrubFromClientX(clientX) {
+    const rect = chart.getBoundingClientRect();
+    if (!rect.width) return;
+    const svgX = ((clientX - rect.left) / rect.width) * chartGeom.width;
+    const plotW = chartGeom.width - chartGeom.padL - chartGeom.padR;
+    const ratio = Math.min(1, Math.max(0, (svgX - chartGeom.padL) / plotW));
+    const snapped = Math.round((ratio * IRS_2026.maxSpend) / 250) * 250;
+    setSpend(snapped);
+  }
+  chart.addEventListener('pointerdown', e => {
+    scrubbing = true;
+    try { chart.setPointerCapture(e.pointerId); } catch {}
+    scrubFromClientX(e.clientX);
+  });
+  chart.addEventListener('pointermove', e => {
+    if (scrubbing) scrubFromClientX(e.clientX);
+  });
+  chart.addEventListener('pointerup', () => { scrubbing = false; });
+  chart.addEventListener('pointercancel', () => { scrubbing = false; });
+
+  // Tier switcher updates tier & IRS cap (and offers preset defaults if switching cleanly)
+  function switchTier(nextTier) {
+    if (state.tier === nextTier) return;
+    const prevBase = PRESETS[state.tier];
+    const isUnmodifiedSample =
+      state.hdhp.monthlyPremium === prevBase.hdhp.monthlyPremium &&
+      state.hdhp.deductible === prevBase.hdhp.deductible &&
+      state.ppo.monthlyPremium === prevBase.ppo.monthlyPremium &&
+      state.ppo.deductible === prevBase.ppo.deductible;
+    if (isUnmodifiedSample) {
+      const age55 = state.age55Plus;
+      state = defaultState(nextTier);
+      state.age55Plus = age55;
+    } else {
+      state.tier = nextTier;
+    }
+    saveState(state);
+    syncInputsFromState();
+    render();
+  }
+  el('tierSelf').onclick = () => switchTier('self');
+  el('tierFamily').onclick = () => switchTier('family');
+
+  el('age55Toggle').onchange = e => {
+    state.age55Plus = Boolean(e.target.checked);
+    commitState(state);
+  };
+
+  el('fillMaxHsa').onclick = () => {
+    const cap = getHsaCap(state);
+    const remaining = Math.max(0, cap - state.hdhp.employerHsa);
+    state.hdhp.yourHsa = remaining;
+    syncInputsFromState();
+    commitState(state);
+    showToast(`Filled ${fmtMoney(remaining)} remaining 2026 HSA room`);
+  };
+
+  el('presetBtn').onclick = () => {
+    undoState = sanitizeState(state);
+    const age55 = state.age55Plus;
+    state = defaultState(state.tier);
+    state.age55Plus = age55;
+    saveState(state);
+    syncInputsFromState();
+    render();
+    showToast('Loaded 2026 sample plans', true);
+  };
+
+  el('resetBtn').onclick = () => {
+    undoState = sanitizeState(state);
+    state = sanitizeState({
+      tier: state.tier,
+      age55Plus: state.age55Plus,
+      spend: 0,
+      hdhp: { monthlyPremium: 0, deductible: 0, coinsurance: 0, oopMax: 0, employerHsa: 0, yourHsa: 0, taxRate: 0 },
+      ppo: { monthlyPremium: 0, deductible: 0, coinsurance: 0, oopMax: 0 }
+    });
+    saveState(state);
+    syncInputsFromState();
+    render();
+    showToast('Cleared all plan fields to $0', true);
+  };
+
+  el('shareBtn').onclick = async () => {
+    const hash = encodeStateHash(state);
+    const shareUrl = location.origin === 'null' || location.protocol === 'file:'
+      ? 'https://peterkuo.github.io/us-plan-showdown/' + hash
+      : location.origin + location.pathname + hash;
+    if (location.protocol !== 'file:') {
+      try { history.replaceState(null, '', hash); } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('Shareable link copied');
+    } catch {
+      try {
+        const tmp = document.createElement('textarea');
+        tmp.value = shareUrl;
+        tmp.setAttribute('readonly', '');
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.append(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+        showToast('Shareable link copied');
+      } catch {
+        showToast('Updated URL hash for sharing');
+      }
+    }
+  };
+
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === '?' && !dialog.open && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  });
+
+  syncInputsFromState();
+  render();
+})();
+</script>
+</body>
+</html>

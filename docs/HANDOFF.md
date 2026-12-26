@@ -11,7 +11,13 @@
 
 ## 預覽編號
 
-- 本輪預覽與首發版號：`v001`（顯示 `v001 · Beta`）。
+- 當前版號：`v002`（顯示 `v002 · Beta`，2026-12-26 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕）。
+
+### v002 修繕摘要（依 `docs/REVIEW.md`）
+
+1. **主頁極簡化與焦點校準**：移除頂部無用之 `#language` 下拉選單（維持 US-only `en-US` 與非支援 `?lang=` 安全回退）及 `.toolbar` 危險歸零鍵 `#resetBtn`；將 `#shareBtn` 降噪為低調外框次按鈕；將原藏於「？」彈窗的 `#age55Toggle` 移至主頁 `#irsCapBadge` 旁做成輕量膠囊切換鈕（`Age 55+ (+$1k)`）。
+2. **預設黃金交叉與核心 Bug 修復**：重調 `calc.js` 之 `PRESETS.self`（交點約 `$3,216`）與 `PRESETS.family`（交點約 `$6,218`），首屏一打開即展示真實黃金交叉與 `Even $X.Xk` 標記且零 IRS 預設警告；修補雙交叉 SVG 標籤相近重疊避讓、開啟 `#` 分享連結後編輯自動清除過期 `location.hash` 防重整失憶、`switchTier` 改為全欄位比對避免覆寫使用者數值，以及清空輸入框即時以 `0` 重算消除 KPI 殘影。
+3. **手機手感、文案防呆與 Top Layer Toast（R098/R100）**：補齊 `.chips button`、`.segmented button`、`input[type="range"]`、`.mini-btn`、`.toast button` 與 `.currency-wrap input` 至 `>= 44px`；修正 `Your coinsurance (%)`、`Employer HSA ($/yr)`、稅率州稅例外提示與負淨成本 `net HSA credit` 說明；新增手機編輯時吸底浮動勝負列 `#stickyVerdict`；`#toast` 升級 `popover="manual"`（R098）。
 
 ## 歷史版本
 
@@ -44,11 +50,10 @@ node tools/preview.mjs
 
 ## 已測項目與結果、實機待測項目
 
-- **單元與架構檢查 (`node --test tools/verify.mjs`)**：19/19 PASS（涵蓋 2026 IRS 試算、分段線性黃金交叉求解、超額 HSA 節稅上限警示、`#` URL 往返、US-only 回退、`offline.html` 單檔、SW 快取隔離、GoatCounter 隔離、18 語公開名稱、零孤兒控件）。
-- **靜態穩定檢查 (`stability-lint.mjs us-plan-showdown --strict`)**：PASS（0 error, 0 warn）。
-- **無頭瀏覽器 5 關混沌煙霧 (`stability-smoke.mjs us-plan-showdown`)**：PASS 5/5 gates（clean-load、corrupt-storage 自癒、3 視窗零水平溢位、offline-mode、rapid-clicks）。
-- **無頭瀏覽器 E2E 與 `file://` 單檔離線互動檢查**：0 `console.error`/`pageerror`，`?lang=ar` 安全回退 `en`（`dir="ltr"`），Family＋Age 55+ 切換（`$9,750` 上限）重整還原、歸零與復原（Undo）、手機 `390x844` 零溢位（`scrollWidth=390`、`shareBtn=44px`）、`file://` 開啟 `offline.html` 互動正常。
-- **實機待測項目**：iPhone/iPad Safari 與 Android Chrome 實機加入主畫面與直橫向手感檢查。
+- **v002 單元與架構檢查 (`node --test tools/verify.mjs`)**：19/19 PASS（含新增驗證 Self/Family 預設樣本具真實黃金交叉且零 IRS 警示、2026 IRS 試算、分段線性黃金交叉求解、超額 HSA 節稅上限警示、`#` URL 往返、US-only 回退、`offline.html` 單檔、SW 快取隔離、GoatCounter 隔離、18 語公開名稱、零孤兒控件）。
+- **v002 靜態穩定檢查 (`stability-lint.mjs us-plan-showdown`)**：PASS（0 error, 0 warn；已消除 `toast-not-top-layer` 警告）。
+- **v002 無頭瀏覽器 5 關混沌煙霧 (`stability-smoke.mjs us-plan-showdown`)**：PASS 5/5 gates（clean-load、corrupt-storage 自癒、3 視窗零水平溢位、offline-mode、rapid-clicks）。
+- **實機待測項目**：iPhone/iPad Safari 與 Android Chrome 實機加入主畫面、直橫向手感與手機吸底勝負列體驗檢查。
 
 ## 已知限制與下一步
 

@@ -3,29 +3,21 @@
 (() => {
   const el = id => document.getElementById(id);
   const STORAGE_KEY = 'us-plan-showdown.state';
-  const LANG_KEY = 'us-plan-showdown.language';
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  const language = el('language');
   const dialog = document.querySelector('dialog');
-  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-  try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+  const urlLang = matchLanguage(new URLSearchParams(location.search).get('lang'));
 
   el('version').textContent = RELEASE + ' · Beta by TaiOne';
   const activeVerEl = el('activeVersion');
   if (activeVerEl) activeVerEl.textContent = RELEASE + ' · Beta';
 
-  language.add(new Option('', 'auto'));
-  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
-
   function translate() {
-    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    const code = urlLang || detectLanguage(navigator.languages, navigator.language);
     const t = messages[code] || messages.en;
     document.documentElement.lang = code;
     document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
-    language.options[0].textContent = t.auto;
-    language.value = choice || 'auto';
-    for (const id of ['language', 'help', 'close']) {
+    for (const id of ['help', 'close']) {
       const node = el(id);
       if (node && t[id]) node.setAttribute('aria-label', t[id]);
     }
@@ -40,20 +32,6 @@
     }
   }
 
-  language.onchange = () => {
-    choice = matchLanguage(language.value);
-    try {
-      if (choice) localStorage.setItem(LANG_KEY, choice);
-      else localStorage.removeItem(LANG_KEY);
-    } catch {}
-    if (location.protocol !== 'file:') {
-      const url = new URL(location.href);
-      url.searchParams.delete('lang');
-      history.replaceState(null, '', url);
-    }
-    translate();
-  };
-  window.addEventListener('languagechange', () => { if (!choice) translate(); });
   el('help').onclick = () => dialog.showModal();
   translate();
 
@@ -85,11 +63,21 @@
 
   function saveState(s) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
+    if (location.hash && location.protocol !== 'file:') {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    }
   }
 
   let state = loadInitialState();
   let undoState = null;
   let toastTimer = null;
+
+  function hideToast() {
+    const toast = el('toast');
+    if (!toast) return;
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    toast.hidden = true;
+  }
 
   function showToast(msg, canUndo = false) {
     const toast = el('toast');
@@ -99,9 +87,10 @@
     msgEl.textContent = msg;
     undoBtn.hidden = !canUndo;
     toast.hidden = false;
+    try { if (!toast.matches(':popover-open')) toast.showPopover(); } catch {}
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
-      toast.hidden = true;
+      hideToast();
       undoState = null;
     }, canUndo ? 4200 : 1800);
   }
@@ -110,7 +99,7 @@
     if (!undoState) return;
     state = sanitizeState(undoState);
     undoState = null;
-    el('toast').hidden = true;
+    hideToast();
     saveState(state);
     syncInputsFromState();
     render();
@@ -149,7 +138,7 @@
   function syncInputsFromState() {
     el('tierSelf').setAttribute('aria-pressed', String(state.tier === 'self'));
     el('tierFamily').setAttribute('aria-pressed', String(state.tier === 'family'));
-    el('age55Toggle').checked = Boolean(state.age55Plus);
+    el('age55Toggle').setAttribute('aria-pressed', String(Boolean(state.age55Plus)));
     el('spendRange').value = String(state.spend);
     el('spendInput').value = String(state.spend);
     for (const [id, [group, key]] of inputBindings) {
@@ -242,7 +231,9 @@
       'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
     }));
 
-    // Break-even markers
+    // Break-even markers with collision avoidance for close dual crossovers
+    let lastLabelX = -Infinity;
+    let lastStaggered = false;
     for (const bx of analysis.breakEvens) {
       const bEval = evaluateAtSpend(state, bx);
       const px = xOf(bx);
@@ -255,10 +246,21 @@
         cx: px, cy: py, r: 4.5, fill: '#fffef9', stroke: '#2c382f', 'stroke-width': 2
       }));
       const labelX = Math.min(W - padR - 46, Math.max(padL + 46, px));
+      const tooClose = Math.abs(labelX - lastLabelX) < 76;
+      const staggerDown = tooClose && !lastStaggered;
+      const labelY = staggerDown ? padT + 14 : padT - 6;
+      if (staggerDown) {
+        nodes.push(svgEl('rect', {
+          x: labelX - 38, y: labelY - 11, width: 76, height: 15, rx: 4,
+          fill: '#fffef9', opacity: 0.92
+        }));
+      }
       nodes.push(svgEl('text', {
-        x: labelX, y: padT - 6, 'text-anchor': 'middle',
+        x: labelX, y: labelY, 'text-anchor': 'middle',
         fill: '#2c382f', 'font-size': 11.5, 'font-weight': '600'
       }, 'Even ' + fmtShortMoney(bx)));
+      lastLabelX = labelX;
+      lastStaggered = staggerDown;
     }
 
     // Current spend scrubber hairline + dual points
@@ -322,23 +324,31 @@
 
     const spendLabel = `at ${fmtMoney(ev.spend)} medical`;
     el('kpiHdhp').textContent = fmtMoney(ev.hdhpNet);
-    el('kpiHdhpSub').textContent = spendLabel;
+    el('kpiHdhpSub').textContent = ev.hdhpNet < 0
+      ? `net HSA credit (${spendLabel})`
+      : spendLabel;
     el('kpiPpo').textContent = fmtMoney(ev.ppoNet);
     el('kpiPpoSub').textContent = spendLabel;
 
+    let stickySummary;
     if (Math.abs(ev.delta) < 0.5) {
       el('kpiDeltaLabel').textContent = 'Annual difference';
       el('kpiDelta').textContent = '$0';
       el('kpiDeltaSub').textContent = 'Exact tie at this spend';
+      stickySummary = `At ${fmtShortMoney(ev.spend)} · Exact tie · Top ↑`;
     } else if (ev.delta > 0) {
       el('kpiDeltaLabel').textContent = 'HDHP + HSA saves';
       el('kpiDelta').textContent = fmtMoney(ev.delta);
       el('kpiDeltaSub').textContent = 'lower net cost vs PPO';
+      stickySummary = `At ${fmtShortMoney(ev.spend)} · HDHP+HSA saves ${fmtMoney(ev.delta)} · Top ↑`;
     } else {
       el('kpiDeltaLabel').textContent = 'PPO saves';
       el('kpiDelta').textContent = fmtMoney(-ev.delta);
       el('kpiDeltaSub').textContent = 'lower net cost vs HDHP+HSA';
+      stickySummary = `At ${fmtShortMoney(ev.spend)} · PPO saves ${fmtMoney(-ev.delta)} · Top ↑`;
     }
+    const stickyEl = el('stickyVerdict');
+    if (stickyEl) stickyEl.textContent = stickySummary;
 
     // Breakdown table
     el('breakdownSpendLabel').textContent = fmtMoney(ev.spend);
@@ -367,12 +377,12 @@
     render();
   }
 
-  // Bind numeric inputs
+  // Bind numeric inputs (treat cleared field as 0 immediately to avoid stale KPI)
   for (const [id, [group, key]] of inputBindings) {
     el(id).addEventListener('input', e => {
       const val = e.target.value;
-      if (val === '' || val === '-') return;
-      const num = Number(val);
+      if (val === '-') return;
+      const num = val === '' ? 0 : Number(val);
       if (!Number.isFinite(num)) return;
       state[group][key] = num;
       state = sanitizeState(state);
@@ -382,19 +392,22 @@
     el(id).addEventListener('blur', () => syncInputsFromState());
   }
 
-  function setSpend(val) {
+  function setSpend(val, syncInput = true) {
     const num = Math.round(Math.min(IRS_2026.maxSpend, Math.max(0, Number(val) || 0)));
     state.spend = num;
     el('spendRange').value = String(num);
-    el('spendInput').value = String(num);
+    if (syncInput) el('spendInput').value = String(num);
     saveState(state);
     render();
   }
 
   el('spendRange').addEventListener('input', e => setSpend(e.target.value));
   el('spendInput').addEventListener('input', e => {
-    if (e.target.value === '') return;
-    setSpend(e.target.value);
+    if (e.target.value === '') {
+      setSpend(0, false);
+      return;
+    }
+    setSpend(e.target.value, false);
   });
   el('spendInput').addEventListener('blur', () => {
     el('spendInput').value = String(state.spend);
@@ -427,16 +440,22 @@
   chart.addEventListener('pointerup', () => { scrubbing = false; });
   chart.addEventListener('pointercancel', () => { scrubbing = false; });
 
-  // Tier switcher updates tier & IRS cap (and offers preset defaults if switching cleanly)
+  // Tier switcher updates tier & IRS cap (only loads new preset if every field still matches sample)
+  function isUnmodifiedPreset(s, preset) {
+    if (s.spend !== preset.spend) return false;
+    for (const k of Object.keys(preset.hdhp)) {
+      if (s.hdhp[k] !== preset.hdhp[k]) return false;
+    }
+    for (const k of Object.keys(preset.ppo)) {
+      if (s.ppo[k] !== preset.ppo[k]) return false;
+    }
+    return true;
+  }
+
   function switchTier(nextTier) {
     if (state.tier === nextTier) return;
     const prevBase = PRESETS[state.tier];
-    const isUnmodifiedSample =
-      state.hdhp.monthlyPremium === prevBase.hdhp.monthlyPremium &&
-      state.hdhp.deductible === prevBase.hdhp.deductible &&
-      state.ppo.monthlyPremium === prevBase.ppo.monthlyPremium &&
-      state.ppo.deductible === prevBase.ppo.deductible;
-    if (isUnmodifiedSample) {
+    if (isUnmodifiedPreset(state, prevBase)) {
       const age55 = state.age55Plus;
       state = defaultState(nextTier);
       state.age55Plus = age55;
@@ -450,8 +469,9 @@
   el('tierSelf').onclick = () => switchTier('self');
   el('tierFamily').onclick = () => switchTier('family');
 
-  el('age55Toggle').onchange = e => {
-    state.age55Plus = Boolean(e.target.checked);
+  el('age55Toggle').onclick = () => {
+    state.age55Plus = !state.age55Plus;
+    syncInputsFromState();
     commitState(state);
   };
 
@@ -475,20 +495,16 @@
     showToast('Loaded 2026 sample plans', true);
   };
 
-  el('resetBtn').onclick = () => {
-    undoState = sanitizeState(state);
-    state = sanitizeState({
-      tier: state.tier,
-      age55Plus: state.age55Plus,
-      spend: 0,
-      hdhp: { monthlyPremium: 0, deductible: 0, coinsurance: 0, oopMax: 0, employerHsa: 0, yourHsa: 0, taxRate: 0 },
-      ppo: { monthlyPremium: 0, deductible: 0, coinsurance: 0, oopMax: 0 }
-    });
-    saveState(state);
-    syncInputsFromState();
-    render();
-    showToast('Cleared all plan fields to $0', true);
-  };
+  const stickyBtn = el('stickyVerdict');
+  const kpiGrid = document.querySelector('.kpi-grid');
+  if (stickyBtn) {
+    stickyBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (kpiGrid && 'IntersectionObserver' in window) {
+      new IntersectionObserver(entries => {
+        stickyBtn.hidden = entries[0].isIntersecting;
+      }, { threshold: 0.1 }).observe(kpiGrid);
+    }
+  }
 
   el('shareBtn').onclick = async () => {
     const hash = encodeStateHash(state);

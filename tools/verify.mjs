@@ -34,18 +34,29 @@ test('(A) US-only en-US language setup with safe fallback for non-US browser loc
 
 test('cost curve math, IRS 2026 HSA cap, and exact break-even solver', () => {
   const s = calc.defaultState('self');
-  // At $0 spend: HDHP = 110*12 + 0 - 750 - 3650*0.2965 = 1320 - 750 - 1082.225 = -512.225
+  // At $0 spend: HDHP = 120*12 + 0 - 500 - 2000*0.2965 = 1440 - 500 - 593 = 347
   const e0 = calc.evaluateAtSpend(s, 0);
   assert.equal(e0.hsaCap, 4400);
-  assert.equal(e0.hdhpPremium, 1320);
-  assert.equal(e0.ppoPremium, 3360);
-  assert.ok(Math.abs(e0.hdhpNet - (-512.225)) < 1e-6);
-  assert.equal(e0.ppoNet, 3360);
+  assert.equal(e0.hdhpPremium, 1440);
+  assert.equal(e0.ppoPremium, 2520);
+  assert.ok(Math.abs(e0.hdhpNet - 347) < 1e-6);
+  assert.equal(e0.ppoNet, 2520);
 
-  // At $50,000 spend: both hit OOP max (5000 vs 4000)
+  // At $50,000 spend: both hit OOP max (6500 vs 3000)
   const e50 = calc.evaluateAtSpend(s, 50000);
-  assert.equal(e50.hdhpMedical, 5000);
-  assert.equal(e50.ppoMedical, 4000);
+  assert.equal(e50.hdhpMedical, 6500);
+  assert.equal(e50.ppoMedical, 3000);
+
+  // Default 2026 samples showcase a genuine break-even crossover with zero IRS warnings
+  for (const tier of ['self', 'family']) {
+    const sample = calc.defaultState(tier);
+    const sampleCurves = calc.analyzeCurves(sample);
+    const sampleWarns = calc.getWarnings(sample);
+    assert.equal(sampleCurves.overallWinner, 'mixed', `${tier} sample should have a real crossover`);
+    assert.ok(sampleCurves.breakEvens.length >= 1, `${tier} sample should report at least one break-even`);
+    assert.equal(sampleWarns.hdhpWarnings.length, 0, `${tier} sample should have no HDHP warnings`);
+    assert.equal(sampleWarns.ppoWarnings.length, 0, `${tier} sample should have no PPO warnings`);
+  }
 
   // Custom crossing scenario: HDHP cheaper at $0, PPO cheaper at high spend
   const crossState = calc.sanitizeState({

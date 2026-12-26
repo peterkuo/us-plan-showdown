@@ -14,19 +14,19 @@ const PRESETS = Object.freeze({
     age55Plus: false,
     spend: 4500,
     hdhp: Object.freeze({
-      monthlyPremium: 110,
-      deductible: 2000,
+      monthlyPremium: 120,
+      deductible: 3300,
       coinsurance: 20,
-      oopMax: 5000,
-      employerHsa: 750,
-      yourHsa: 3650,
+      oopMax: 6500,
+      employerHsa: 500,
+      yourHsa: 2000,
       taxRate: 29.65
     }),
     ppo: Object.freeze({
-      monthlyPremium: 280,
-      deductible: 750,
+      monthlyPremium: 210,
+      deductible: 500,
       coinsurance: 20,
-      oopMax: 4000
+      oopMax: 3000
     })
   }),
   family: Object.freeze({
@@ -34,19 +34,19 @@ const PRESETS = Object.freeze({
     age55Plus: false,
     spend: 8500,
     hdhp: Object.freeze({
-      monthlyPremium: 290,
-      deductible: 4000,
+      monthlyPremium: 320,
+      deductible: 6600,
       coinsurance: 20,
-      oopMax: 10000,
-      employerHsa: 1500,
-      yourHsa: 7250,
+      oopMax: 13000,
+      employerHsa: 1000,
+      yourHsa: 4500,
       taxRate: 29.65
     }),
     ppo: Object.freeze({
-      monthlyPremium: 680,
-      deductible: 1500,
+      monthlyPremium: 460,
+      deductible: 1200,
       coinsurance: 20,
-      oopMax: 8000
+      oopMax: 6000
     })
   })
 });

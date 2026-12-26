@@ -33,7 +33,6 @@
       </div>
       <div class="top-actions">
         <button id="shareBtn" type="button" aria-label="Copy shareable link">Share</button>
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -48,10 +47,12 @@
         <button id="tierSelf" type="button" aria-pressed="true">Self-Only</button>
         <button id="tierFamily" type="button" aria-pressed="false">Family</button>
       </div>
-      <span id="irsCapBadge" class="irs-badge">2026 IRS HSA limit: $4,400</span>
+      <div class="irs-group">
+        <span id="irsCapBadge" class="irs-badge">2026 IRS HSA limit: $4,400</span>
+        <button id="age55Toggle" type="button" class="toggle-pill" aria-pressed="false" title="Add $1,000 IRS catch-up limit for age 55+">Age 55+ (+$1k)</button>
+      </div>
       <div class="toolbar-actions">
         <button id="presetBtn" type="button" class="ghost-btn">2026 sample</button>
-        <button id="resetBtn" type="button" class="ghost-btn danger-text">Zero out</button>
       </div>
     </section>
 
@@ -126,7 +127,7 @@
             <input id="hdhpDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
           </label>
           <label class="field">
-            <span>Coinsurance (%)</span>
+            <span>Your coinsurance (%)</span>
             <input id="hdhpCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
           </label>
           <label class="field">
@@ -134,7 +135,7 @@
             <input id="hdhpOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
           </label>
           <label class="field">
-            <span>Employer HSA match ($/yr)</span>
+            <span>Employer HSA ($/yr)</span>
             <input id="hdhpEmployerHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
           </label>
           <label class="field">
@@ -146,7 +147,7 @@
           </label>
           <label class="field field-wide">
             <span class="label-with-btn">
-              <span>Marginal tax rate (%) — Fed + 7.65% FICA + State</span>
+              <span>Marginal tax rate (%) <small class="field-hint">Fed + 7.65% FICA + State; CA/NJ exclude state</small></span>
               <output id="hdhpTaxSaveOut" class="tax-pill">Saves $0/yr</output>
             </span>
             <input id="hdhpTaxRate" type="number" inputmode="decimal" min="0" max="60" step="0.25">
@@ -170,7 +171,7 @@
             <input id="ppoDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
           </label>
           <label class="field">
-            <span>Coinsurance (%)</span>
+            <span>Your coinsurance (%)</span>
             <input id="ppoCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
           </label>
           <label class="field">
@@ -235,7 +236,9 @@
     </p>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+  <button id="stickyVerdict" type="button" class="sticky-verdict" aria-live="polite" hidden></button>
+
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden>
     <span id="toastMsg"></span>
     <button id="undoBtn" type="button" hidden>Undo</button>
   </div>
@@ -247,12 +250,8 @@
     </form>
 
     <section class="help-section">
-      <h3>Preferences &amp; US Scope</h3>
-      <label class="toggle-row">
-        <input id="age55Toggle" type="checkbox">
-        <span>Age 55+ HSA catch-up (+$1,000/yr IRS limit)</span>
-      </label>
-      <p class="help-note"><strong>US-only (en-US):</strong> Built specifically for US employer &amp; ACA HDHP+HSA vs PPO plans. All numbers stay on your device.</p>
+      <h3>US Scope</h3>
+      <p class="help-note"><strong>US-only (en-US):</strong> Built specifically for US employer &amp; ACA HDHP+HSA vs PPO plans. Toggle <strong>Age 55+ (+$1k)</strong> in the toolbar above if eligible for the IRS catch-up limit. All numbers stay on your device.</p>
     </section>
 
     <section class="help-section">

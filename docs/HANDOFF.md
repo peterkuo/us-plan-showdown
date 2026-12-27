@@ -60,3 +60,5 @@ node tools/preview.mjs
 - 因本機 `gh` OAuth 憑證未含 `workflow` 權限，首版推送已自 Git 移除範本 `.github/workflows/verify.yml`（不影響本地 `node --test tools/verify.mjs` 與 Pages 運作）。
 - 模型為 80/20 年度總花費曲線：採 IRS Rev. Proc. 2025-19（2026 年度）自付額與 HSA 上限，未細分單次門診定額 Co-pay 覆寫、HSA 投資複利或不同自付額類型（Embedded vs Aggregate Family Deductible）。
 - 下一步：待使用者／實機檢視與 5 角色黑盒假人驗貨（Persona QA）後，再決定是否移除 `Beta` 標記升版發布。
+
+- 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。

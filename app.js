@@ -106,8 +106,8 @@
   };
 
   const fmtMoney = n => {
-    const rounded = Math.round(n);
-    const abs = Math.abs(rounded).toLocaleString('en-US');
+    const rounded = Math.round(n * 100) / 100;
+    const abs = Math.abs(rounded).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2, maximumFractionDigits: 2 });
     return rounded < 0 ? '-$' + abs : '$' + abs;
   };
   const fmtShortMoney = n => {
@@ -166,7 +166,8 @@
 
   function renderChart(analysis, currentEval) {
     const svg = el('costChart');
-    const W = 680, H = 300;
+    const W = svg.clientWidth < 500 ? 410 : 680, H = 300;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     const padL = 64, padR = 22, padT = 22, padB = 40;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -194,7 +195,7 @@
       }));
       nodes.push(svgEl('text', {
         x: padL - 8, y: py + 4,
-        'text-anchor': 'end', fill: '#5a665d', 'font-size': 12
+        'text-anchor': 'end', fill: '#5a665d', 'font-size': 13
       }, fmtShortMoney(yVal)));
     }
 
@@ -208,14 +209,14 @@
       nodes.push(svgEl('text', {
         x: px, y: H - padB + 18,
         'text-anchor': xVal === 0 ? 'start' : xVal === 50000 ? 'end' : 'middle',
-        fill: '#5a665d', 'font-size': 12
+        fill: '#5a665d', 'font-size': 13
       }, xVal === 0 ? '$0' : '$' + (xVal / 1000) + 'k'));
     }
 
     // Axis title X
     nodes.push(svgEl('text', {
       x: padL + plotW / 2, y: H - 4,
-      'text-anchor': 'middle', fill: '#5a665d', 'font-size': 11.5
+      'text-anchor': 'middle', fill: '#5a665d', 'font-size': 13
     }, 'Annual Gross Medical Bills'));
 
     // Curves
@@ -245,20 +246,20 @@
       nodes.push(svgEl('circle', {
         cx: px, cy: py, r: 4.5, fill: '#fffef9', stroke: '#2c382f', 'stroke-width': 2
       }));
-      const labelX = Math.min(W - padR - 46, Math.max(padL + 46, px));
-      const tooClose = Math.abs(labelX - lastLabelX) < 76;
+      const labelX = Math.min(W - padR - 63, Math.max(padL + 63, px));
+      const tooClose = Math.abs(labelX - lastLabelX) < 123;
       const staggerDown = tooClose && !lastStaggered;
       const labelY = staggerDown ? padT + 14 : padT - 6;
       if (staggerDown) {
         nodes.push(svgEl('rect', {
-          x: labelX - 38, y: labelY - 11, width: 76, height: 15, rx: 4,
+          x: labelX - 62, y: labelY - 11, width: 124, height: 15, rx: 4,
           fill: '#fffef9', opacity: 0.92
         }));
       }
       nodes.push(svgEl('text', {
         x: labelX, y: labelY, 'text-anchor': 'middle',
-        fill: '#2c382f', 'font-size': 11.5, 'font-weight': '600'
-      }, 'Even ' + fmtShortMoney(bx)));
+        fill: '#2c382f', 'font-size': 13, 'font-weight': '600'
+      }, 'Even ' + fmtMoney(bx)));
       lastLabelX = labelX;
       lastStaggered = staggerDown;
     }
@@ -293,6 +294,18 @@
   }
 
   function render() {
+    el('lawReviewBanner').hidden = !needsLawReview();
+    const cap = getHsaCap(state);
+    el('irsCapBadge').textContent = '2026 IRS HSA limit: ' + fmtMoney(cap);
+    el('hdhpEmployerHsa').max = String(cap);
+    const invalid = document.querySelector('input[type="number"]:invalid');
+    document.body.classList.toggle('incomplete', Boolean(invalid));
+    el('shareBtn').disabled = Boolean(invalid);
+    el('amountError').hidden = !invalid;
+    if (invalid) {
+      el('amountError').textContent = (invalid.id === 'hdhpEmployerHsa' ? 'Employer HSA contribution · ' : 'Check the highlighted field · ') + invalid.min + '–' + invalid.max;
+      return;
+    }
     const ev = evaluateAtSpend(state, state.spend);
     const analysis = analyzeCurves(state);
     const warns = getWarnings(state);
@@ -302,7 +315,7 @@
     el('ppoAnnualOut').textContent = `${fmtMoney(ev.ppoPremium)}/yr premium`;
     el('hdhpTaxSaveOut').textContent = `Saves ${fmtMoney(ev.hsaTaxSavings)}/yr`;
 
-    // Verdict text & break-even pill
+    // Verdict text & break-even pill (cent precision)
     if (analysis.overallWinner === 'hdhp') {
       el('verdictText').textContent = 'HDHP + HSA wins across the entire $0–$50k range';
     } else if (analysis.overallWinner === 'ppo') {
@@ -311,8 +324,7 @@
       el('verdictText').textContent = 'Both plans cost the exact same across $0–$50k';
     } else {
       const parts = analysis.segments
-        .filter(seg => seg.winner !== 'tie')
-        .map(seg => `${seg.winner === 'hdhp' ? 'HDHP+HSA' : 'PPO'} (${fmtShortMoney(seg.start)}–${fmtShortMoney(seg.end)})`);
+        .map(seg => `${seg.winner === 'tie' ? 'Tie' : seg.winner === 'hdhp' ? 'HDHP+HSA' : 'PPO'} (${fmtMoney(seg.start)}–${fmtMoney(seg.end)})`);
       el('verdictText').textContent = 'Winner shifts: ' + parts.join(' → ');
     }
 
@@ -331,21 +343,22 @@
     el('kpiPpoSub').textContent = spendLabel;
 
     let stickySummary;
-    if (Math.abs(ev.delta) < 0.5) {
+    const savings = savingsAtCents(ev);
+    if (savings === 0) {
       el('kpiDeltaLabel').textContent = 'Annual difference';
       el('kpiDelta').textContent = '$0';
-      el('kpiDeltaSub').textContent = 'Exact tie at this spend';
-      stickySummary = `At ${fmtShortMoney(ev.spend)} · Exact tie · Top ↑`;
-    } else if (ev.delta > 0) {
+      el('kpiDeltaSub').textContent = 'Tie to the cent at this spend';
+      stickySummary = `At ${fmtMoney(ev.spend)} · Tie to the cent · Top ↑`;
+    } else if (savings > 0) {
       el('kpiDeltaLabel').textContent = 'HDHP + HSA saves';
-      el('kpiDelta').textContent = fmtMoney(ev.delta);
+      el('kpiDelta').textContent = fmtMoney(savings);
       el('kpiDeltaSub').textContent = 'lower net cost vs PPO';
-      stickySummary = `At ${fmtShortMoney(ev.spend)} · HDHP+HSA saves ${fmtMoney(ev.delta)} · Top ↑`;
+      stickySummary = `At ${fmtMoney(ev.spend)} · HDHP+HSA saves ${fmtMoney(savings)} · Top ↑`;
     } else {
       el('kpiDeltaLabel').textContent = 'PPO saves';
-      el('kpiDelta').textContent = fmtMoney(-ev.delta);
+      el('kpiDelta').textContent = fmtMoney(-savings);
       el('kpiDeltaSub').textContent = 'lower net cost vs HDHP+HSA';
-      stickySummary = `At ${fmtShortMoney(ev.spend)} · PPO saves ${fmtMoney(-ev.delta)} · Top ↑`;
+      stickySummary = `At ${fmtMoney(ev.spend)} · PPO saves ${fmtMoney(-savings)} · Top ↑`;
     }
     const stickyEl = el('stickyVerdict');
     if (stickyEl) stickyEl.textContent = stickySummary;
@@ -380,6 +393,7 @@
   // Bind numeric inputs (treat cleared field as 0 immediately to avoid stale KPI)
   for (const [id, [group, key]] of inputBindings) {
     el(id).addEventListener('input', e => {
+      if (!e.target.validity.valid) return render();
       const val = e.target.value;
       if (val === '-') return;
       const num = val === '' ? 0 : Number(val);
@@ -389,7 +403,7 @@
       saveState(state);
       render();
     });
-    el(id).addEventListener('blur', () => syncInputsFromState());
+    el(id).addEventListener('blur', () => { if (el(id).validity.valid) { syncInputsFromState(); render(); } });
   }
 
   function setSpend(val, syncInput = true) {
@@ -403,6 +417,7 @@
 
   el('spendRange').addEventListener('input', e => setSpend(e.target.value));
   el('spendInput').addEventListener('input', e => {
+    if (!e.target.validity.valid) return render();
     if (e.target.value === '') {
       setSpend(0, false);
       return;
@@ -410,6 +425,7 @@
     setSpend(e.target.value, false);
   });
   el('spendInput').addEventListener('blur', () => {
+    if (!el('spendInput').validity.valid) return;
     el('spendInput').value = String(state.spend);
   });
 
@@ -442,7 +458,7 @@
 
   // Tier switcher updates tier & IRS cap (only loads new preset if every field still matches sample)
   function isUnmodifiedPreset(s, preset) {
-    if (s.spend !== preset.spend) return false;
+    // Moving the spend cursor alone does not edit the plan parameters.
     for (const k of Object.keys(preset.hdhp)) {
       if (s.hdhp[k] !== preset.hdhp[k]) return false;
     }
@@ -454,6 +470,7 @@
 
   function switchTier(nextTier) {
     if (state.tier === nextTier) return;
+    undoState = sanitizeState(state);
     const prevBase = PRESETS[state.tier];
     if (isUnmodifiedPreset(state, prevBase)) {
       const age55 = state.age55Plus;
@@ -462,6 +479,7 @@
     } else {
       state.tier = nextTier;
     }
+    showToast('Coverage updated', true);
     saveState(state);
     syncInputsFromState();
     render();

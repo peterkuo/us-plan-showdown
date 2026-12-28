@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="US">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -37,6 +37,7 @@
       </div>
     </header>
 
+    <div id="lawReviewBanner" hidden role="status">2026 IRS limits are due for review. Check the current limits before using this estimate.</div>
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span>Something went wrong while rendering. Your saved numbers may be invalid.</span>
       <button id="recoverBtn" type="button">Reset &amp; reload</button>
@@ -57,6 +58,24 @@
     </section>
 
     <section class="card chart-card" aria-label="Annual cost comparison">
+      <div class="scrubber">
+        <div class="scrubber-top">
+          <label for="spendRange">Annual gross medical bills</label>
+          <div class="currency-wrap">
+            <span aria-hidden="true">$</span>
+            <input id="spendInput" type="number" required inputmode="numeric" min="0" max="50000" step="1" value="4500" aria-label="Annual gross medical bills in dollars">
+          </div>
+        </div>
+        <input id="spendRange" type="range" min="0" max="50000" step="1" value="4500" aria-label="Slide annual medical bills from $0 to $50,000">
+        <div class="chips" role="group" aria-label="Medical spend presets">
+          <button type="button" data-spend="0">$0</button>
+          <button type="button" data-spend="3000">$3k</button>
+          <button type="button" data-spend="10000">$10k</button>
+          <button type="button" data-spend="25000">$25k</button>
+          <button type="button" data-spend="50000">$50k</button>
+        </div>
+      </div>
+      <p role="alert" id="amountError" hidden></p>
       <div class="verdict-row">
         <div>
           <span class="eyebrow">HDHP+HSA vs PPO ($0–$50k medical spend)</span>
@@ -92,23 +111,6 @@
         <svg id="costChart" viewBox="0 0 680 300" role="img" aria-label="Annual total out-of-pocket cost curves from $0 to $50,000"></svg>
       </div>
 
-      <div class="scrubber">
-        <div class="scrubber-top">
-          <label for="spendRange">Annual gross medical bills</label>
-          <div class="currency-wrap">
-            <span aria-hidden="true">$</span>
-            <input id="spendInput" type="number" inputmode="numeric" min="0" max="50000" step="250" value="4500" aria-label="Annual gross medical bills in dollars">
-          </div>
-        </div>
-        <input id="spendRange" type="range" min="0" max="50000" step="250" value="4500" aria-label="Slide annual medical bills from $0 to $50,000">
-        <div class="chips" role="group" aria-label="Medical spend presets">
-          <button type="button" data-spend="0">$0</button>
-          <button type="button" data-spend="3000">$3k</button>
-          <button type="button" data-spend="10000">$10k</button>
-          <button type="button" data-spend="25000">$25k</button>
-          <button type="button" data-spend="50000">$50k</button>
-        </div>
-      </div>
     </section>
 
     <section class="plans-grid" aria-label="Plan inputs">
@@ -120,37 +122,37 @@
         <div class="field-grid">
           <label class="field">
             <span>Monthly premium ($)</span>
-            <input id="hdhpMonthly" type="number" inputmode="decimal" min="0" max="15000" step="10">
+            <input id="hdhpMonthly" type="number" required inputmode="decimal" min="0" max="15000" step="0.01">
           </label>
           <label class="field">
             <span>Annual deductible ($)</span>
-            <input id="hdhpDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
+            <input id="hdhpDeductible" type="number" required inputmode="numeric" min="0" max="50000" step="1">
           </label>
           <label class="field">
             <span>Your coinsurance (%)</span>
-            <input id="hdhpCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
+            <input id="hdhpCoinsurance" type="number" required inputmode="decimal" min="0" max="100" step="0.01">
           </label>
           <label class="field">
             <span>Out-of-pocket max ($)</span>
-            <input id="hdhpOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
+            <input id="hdhpOopMax" type="number" required inputmode="numeric" min="0" max="50000" step="1">
           </label>
           <label class="field">
             <span>Employer HSA ($/yr)</span>
-            <input id="hdhpEmployerHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
+            <input id="hdhpEmployerHsa" type="number" required inputmode="numeric" min="0" max="25000" step="1">
           </label>
           <label class="field">
             <span class="label-with-btn">
               <span>Your HSA ($/yr)</span>
               <button id="fillMaxHsa" type="button" class="mini-btn" title="Fill remaining 2026 IRS HSA room">Max</button>
             </span>
-            <input id="hdhpYourHsa" type="number" inputmode="numeric" min="0" max="25000" step="50">
+            <input id="hdhpYourHsa" type="number" required inputmode="numeric" min="0" max="25000" step="1">
           </label>
           <label class="field field-wide">
             <span class="label-with-btn">
               <span>Marginal tax rate (%) <small class="field-hint">Fed + 7.65% FICA + State; CA/NJ exclude state</small></span>
               <output id="hdhpTaxSaveOut" class="tax-pill">Saves $0/yr</output>
             </span>
-            <input id="hdhpTaxRate" type="number" inputmode="decimal" min="0" max="60" step="0.25">
+            <input id="hdhpTaxRate" type="number" required inputmode="decimal" min="0" max="60" step="0.01">
           </label>
         </div>
         <ul id="hdhpWarnings" class="warn-list" hidden></ul>
@@ -164,19 +166,19 @@
         <div class="field-grid">
           <label class="field">
             <span>Monthly premium ($)</span>
-            <input id="ppoMonthly" type="number" inputmode="decimal" min="0" max="15000" step="10">
+            <input id="ppoMonthly" type="number" required inputmode="decimal" min="0" max="15000" step="0.01">
           </label>
           <label class="field">
             <span>Annual deductible ($)</span>
-            <input id="ppoDeductible" type="number" inputmode="numeric" min="0" max="50000" step="100">
+            <input id="ppoDeductible" type="number" required inputmode="numeric" min="0" max="50000" step="1">
           </label>
           <label class="field">
             <span>Your coinsurance (%)</span>
-            <input id="ppoCoinsurance" type="number" inputmode="decimal" min="0" max="100" step="1">
+            <input id="ppoCoinsurance" type="number" required inputmode="decimal" min="0" max="100" step="0.01">
           </label>
           <label class="field">
             <span>Out-of-pocket max ($)</span>
-            <input id="ppoOopMax" type="number" inputmode="numeric" min="0" max="50000" step="100">
+            <input id="ppoOopMax" type="number" required inputmode="numeric" min="0" max="50000" step="1">
           </label>
         </div>
         <p class="ppo-note">PPO plans are modeled with premiums + deductible + coinsurance up to the out-of-pocket maximum (no HSA tax deduction).</p>
@@ -287,7 +289,8 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-plan-showdown&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">More apps</a>
+          <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-plan-showdown&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>

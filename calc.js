@@ -1,6 +1,19 @@
 'use strict';
 
 // 2026 IRS Revenue Procedure 2025-19 statutory HSA & HDHP limits.
+const LAW_META = Object.freeze({
+  region: 'US',
+  taxYear: 2026,
+  effectiveFrom: '2026-01-01',
+  reviewDue: '2026-12-31',
+  authority: 'IRS Rev. Proc. 2025-19',
+  officialUrl: 'https://www.irs.gov/pub/irs-drop/rp-25-19.pdf'
+});
+
+function needsLawReview(now = new Date()) {
+  return now.toISOString().slice(0, 10) > LAW_META.reviewDue;
+}
+
 const IRS_2026 = Object.freeze({
   self: Object.freeze({ hsaLimit: 4400, hdhpMinDeductible: 1700, hdhpMaxOop: 8500 }),
   family: Object.freeze({ hsaLimit: 8750, hdhpMinDeductible: 3400, hdhpMaxOop: 17000 }),
@@ -98,6 +111,10 @@ function sanitizeState(raw) {
   };
 }
 
+function savingsAtCents(ev) {
+  return (Math.round(ev.ppoNet * 100) - Math.round(ev.hdhpNet * 100)) / 100;
+}
+
 function getHsaCap(state) {
   const limits = IRS_2026[state.tier === 'family' ? 'family' : 'self'];
   return limits.hsaLimit + (state.age55Plus ? IRS_2026.catchUp55 : 0);
@@ -132,7 +149,8 @@ function evaluateAtSpend(state, spend) {
 
   const hdhpPremium = s.hdhp.monthlyPremium * 12;
   const hdhpMedical = planMedicalOop(s.hdhp, m);
-  const hdhpNet = hdhpPremium + hdhpMedical - s.hdhp.employerHsa - hsaTaxSavings;
+  const employerCredit = Math.min(hsaCap, s.hdhp.employerHsa);
+  const hdhpNet = hdhpPremium + hdhpMedical - employerCredit - hsaTaxSavings;
 
   const ppoPremium = s.ppo.monthlyPremium * 12;
   const ppoMedical = planMedicalOop(s.ppo, m);
@@ -147,7 +165,7 @@ function evaluateAtSpend(state, spend) {
     hsaTaxSavings,
     hdhpPremium,
     hdhpMedical,
-    hdhpEmployerHsa: s.hdhp.employerHsa,
+    hdhpEmployerHsa: employerCredit,
     hdhpNet,
     ppoPremium,
     ppoMedical,
@@ -172,41 +190,45 @@ function analyzeCurves(state) {
     return { spend: x, hdhp: r.hdhpNet, ppo: r.ppoNet, diff: r.hdhpNet - r.ppoNet };
   });
 
+  // Insert all interior zeros before classifying a segment. Without this
+  // split, the midpoint winner could be wrong on the far side of a crossover.
   const breakEvens = [];
-  const segments = [];
-  for (let i = 0; i < points.length - 1; i++) {
+  const knots = [];
+  const epsilon = 1e-7;
+  for (let i = 0; i < points.length; i++) {
     const a = points[i];
     const b = points[i + 1];
-    const da = a.diff;
-    const db = b.diff;
-    if ((da < -1e-6 && db > 1e-6) || (da > 1e-6 && db < -1e-6)) {
-      const t = -da / (db - da);
-      const cross = a.spend + t * (b.spend - a.spend);
-      if (cross > 1 && cross < IRS_2026.maxSpend - 1) breakEvens.push(cross);
-    } else if (i > 0 && Math.abs(da) <= 1e-6 && Math.abs(db) > 1e-6) {
-      const prevDiff = points[i - 1].diff;
-      if ((prevDiff < -1e-6 && db > 1e-6) || (prevDiff > 1e-6 && db < -1e-6)) {
-        breakEvens.push(a.spend);
-      }
+    knots.push(a);
+    if (!b) break;
+    if (Math.abs(a.diff) <= epsilon && i > 0 && points[i - 1].diff * b.diff < 0) {
+      breakEvens.push(a.spend);
     }
-    const mid = evaluateAtSpend(s, (a.spend + b.spend) / 2);
-    const winner = mid.delta > 1e-4 ? 'hdhp' : mid.delta < -1e-4 ? 'ppo' : 'tie';
-    if (!segments.length || segments[segments.length - 1].winner !== winner) {
-      segments.push({ start: a.spend, end: b.spend, winner });
-    } else {
-      segments[segments.length - 1].end = b.spend;
-    }
+    if (Math.abs(a.diff) <= epsilon || Math.abs(b.diff) <= epsilon || a.diff * b.diff >= 0) continue;
+    const spend = a.spend + (b.spend - a.spend) * a.diff / (a.diff - b.diff);
+    const ev = evaluateAtSpend(s, spend);
+    knots.push({ spend, hdhp: ev.hdhpNet, ppo: ev.ppoNet, diff: 0 });
+    breakEvens.push(spend);
+  }
+  const segments = [];
+  for (let i = 1; i < knots.length; i++) {
+    const start = knots[i - 1].spend;
+    const end = knots[i].spend;
+    const delta = evaluateAtSpend(s, (start + end) / 2).delta;
+    const winner = Math.abs(delta) <= epsilon ? 'tie' : delta > 0 ? 'hdhp' : 'ppo';
+    const prev = segments[segments.length - 1];
+    if (prev?.winner === winner) prev.end = end;
+    else segments.push({ start, end, winner });
   }
 
   const minCost = Math.min(...points.map(p => Math.min(p.hdhp, p.ppo)));
   const maxCost = Math.max(...points.map(p => Math.max(p.hdhp, p.ppo)));
   const activeSegments = segments.filter(seg => seg.winner !== 'tie');
   let overallWinner = 'tie';
-  if (activeSegments.length === 1) overallWinner = activeSegments[0].winner;
-  else if (activeSegments.length > 1) overallWinner = 'mixed';
+  if (segments.length === 1) overallWinner = segments[0].winner;
+  else if (activeSegments.length) overallWinner = 'mixed';
 
   return {
-    points,
+    points: knots,
     breakEvens,
     segments,
     overallWinner,
@@ -233,7 +255,7 @@ function getWarnings(state) {
   }
   const totalHsa = s.hdhp.employerHsa + s.hdhp.yourHsa;
   if (totalHsa > cap) {
-    hdhpWarnings.push(`Combined HSA ($${Math.round(totalHsa).toLocaleString('en-US')}) exceeds 2026 IRS cap ($${cap.toLocaleString('en-US')}); tax savings capped at eligible room.`);
+    hdhpWarnings.push(`Combined HSA ($${Math.round(totalHsa).toLocaleString('en-US')}) exceeds 2026 IRS cap ($${cap.toLocaleString('en-US')}); employer credit and tax savings limited to eligible amounts.`);
   }
   if (s.ppo.oopMax < s.ppo.deductible) {
     ppoWarnings.push('OOP max is below deductible; calculation clamps effective OOP max to deductible.');
@@ -294,10 +316,13 @@ function decodeStateHash(hashStr) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
+    LAW_META,
+    needsLawReview,
     IRS_2026,
     PRESETS,
     defaultState,
     sanitizeState,
+    savingsAtCents,
     getHsaCap,
     planMedicalOop,
     evaluateAtSpend,

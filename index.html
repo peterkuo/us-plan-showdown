@@ -5,12 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Compare US HDHP+HSA vs PPO annual out-of-pocket cost curves from $0 to $50,000 with employer match and tax savings. 100% local, zero lead-gen.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="US Health Plan Showdown — HDHP+HSA vs PPO">
-  <meta property="og:description" content="Plot total annual cost curves from $0 to $50k comparing HDHP+HSA (with employer match and tax savings) vs PPO. 100% local, offline-ready.">
-  <title>US Health Plan Showdown</title>
+  <title>HDHP + HSA vs PPO Cost Calculator (2026) | US Health Plan Showdown</title>
+  <meta name="description" content="Compare annual premiums, deductibles, coinsurance and out-of-pocket limits. See how employer HSA contributions and estimated tax savings shift the break-even point.">
   <!-- web:head -->
+  <link rel="canonical" href="https://peterkuo.github.io/us-plan-showdown/">
+  <link rel="alternate" hreflang="en-US" href="https://peterkuo.github.io/us-plan-showdown/">
+  <link rel="alternate" hreflang="x-default" href="https://peterkuo.github.io/us-plan-showdown/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://peterkuo.github.io/us-plan-showdown/">
+  <meta property="og:title" content="HDHP + HSA vs PPO Cost Calculator (2026) | US Health Plan Showdown">
+  <meta property="og:description" content="Compare annual premiums, deductibles, coinsurance and out-of-pocket limits. See how employer HSA contributions and estimated tax savings shift the break-even point.">
+  <meta property="og:image" content="https://peterkuo.github.io/us-plan-showdown/icons/app-512.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="HDHP + HSA vs PPO Cost Calculator (2026) | US Health Plan Showdown">
+  <meta name="twitter:description" content="Compare annual premiums, deductibles, coinsurance and out-of-pocket limits. See how employer HSA contributions and estimated tax savings shift the break-even point.">
+  <meta name="twitter:image" content="https://peterkuo.github.io/us-plan-showdown/icons/app-512.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
@@ -28,7 +38,7 @@
   <main>
     <header class="topbar">
       <div class="brand">
-        <strong dir="ltr">US Health Plan Showdown</strong>
+        <h1 dir="ltr">HDHP + HSA vs PPO Cost Calculator</h1>
         <small id="version" dir="ltr"></small>
       </div>
       <div class="top-actions">
@@ -37,6 +47,7 @@
       </div>
     </header>
 
+    <p class="comparison-intro">Compare 2026 U.S. health plans. Adjust annual medical bills to see where premiums, employer HSA contributions and estimated tax savings change which plan costs less.</p>
     <div id="lawReviewBanner" hidden role="status">2026 IRS limits are due for review. Check the current limits before using this estimate.</div>
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span>Something went wrong while rendering. Your saved numbers may be invalid.</span>
@@ -79,7 +90,7 @@
       <div class="verdict-row">
         <div>
           <span class="eyebrow">HDHP+HSA vs PPO ($0–$50k medical spend)</span>
-          <h1 id="verdictText" class="verdict-title">Loading comparison…</h1>
+          <h2 id="verdictText" class="verdict-title">Annual cost comparison</h2>
         </div>
         <span id="breakEvenPill" class="breakeven-pill">Break-even: —</span>
       </div>
@@ -285,6 +296,8 @@
     <p data-text="installApple"></p>
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
+      <p>Estimates only. This calculator does not recommend a health plan. See <a href="https://www.healthcare.gov/choose-a-plan/your-total-costs/">HealthCare.gov’s guide to annual costs</a> and <a href="https://www.irs.gov/pub/irs-drop/rp-25-19.pdf">2026 IRS HSA limits (PDF)</a>.</p>
+      <p>US Health Plan Showdown overview · <a href="/webApps/about/us-plan-showdown/" hreflang="en">English</a> · <a href="/webApps/about/zh-tw/us-plan-showdown/" hreflang="zh-TW" lang="zh-TW">繁體中文介紹</a></p>
     <!-- /web:install -->
     <footer>
       <p data-text="author"></p>

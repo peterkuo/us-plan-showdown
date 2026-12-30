@@ -5,11 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Compare US HDHP+HSA vs PPO annual out-of-pocket cost curves from $0 to $50,000 with employer match and tax savings. 100% local, zero lead-gen.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="US Health Plan Showdown — HDHP+HSA vs PPO">
-  <meta property="og:description" content="Plot total annual cost curves from $0 to $50k comparing HDHP+HSA (with employer match and tax savings) vs PPO. 100% local, offline-ready.">
-  <title>US Health Plan Showdown</title>
+  <title>HDHP + HSA vs PPO Cost Calculator (2026) | US Health Plan Showdown</title>
+  <meta name="description" content="Compare annual premiums, deductibles, coinsurance and out-of-pocket limits. See how employer HSA contributions and estimated tax savings shift the break-even point.">
   <meta name="robots" content="noindex">
   <style>
 :root {
@@ -73,7 +70,8 @@ main {
   gap: 8px;
   min-width: 0;
 }
-.brand strong { font-size: 1.12rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.brand h1 { margin: 0; font-size: 1.12rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.comparison-intro { margin: 0 0 .65rem; color: var(--muted); font-size: .92rem; line-height: 1.4; }
 .brand small { color: var(--muted); font-size: 0.85rem; }
 .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -601,7 +599,7 @@ input:invalid { outline: 2px solid #963c20 }
 @media (max-width: 600px) {
   .topbar, .top-actions { flex-wrap: nowrap; gap: 5px }
   .brand { display: grid; gap: 2px; grid-template-columns: minmax(0,1fr) }
-  .brand strong { font-size: clamp(.79rem, 3.8vw, 1rem); line-height: 1.12 }
+  .brand h1 { font-size: clamp(.79rem, 3.8vw, 1rem); line-height: 1.12 }
   .brand small { font-size: .76rem }
   .toolbar { gap: 6px; justify-content: space-between }
   .irs-group { order: 3; width: 100%; justify-content: space-between }
@@ -622,7 +620,7 @@ input:invalid { outline: 2px solid #963c20 }
   <main>
     <header class="topbar">
       <div class="brand">
-        <strong dir="ltr">US Health Plan Showdown</strong>
+        <h1 dir="ltr">HDHP + HSA vs PPO Cost Calculator</h1>
         <small id="version" dir="ltr"></small>
       </div>
       <div class="top-actions">
@@ -631,6 +629,7 @@ input:invalid { outline: 2px solid #963c20 }
       </div>
     </header>
 
+    <p class="comparison-intro">Compare 2026 U.S. health plans. Adjust annual medical bills to see where premiums, employer HSA contributions and estimated tax savings change which plan costs less.</p>
     <div id="lawReviewBanner" hidden role="status">2026 IRS limits are due for review. Check the current limits before using this estimate.</div>
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span>Something went wrong while rendering. Your saved numbers may be invalid.</span>
@@ -673,7 +672,7 @@ input:invalid { outline: 2px solid #963c20 }
       <div class="verdict-row">
         <div>
           <span class="eyebrow">HDHP+HSA vs PPO ($0–$50k medical spend)</span>
-          <h1 id="verdictText" class="verdict-title">Loading comparison…</h1>
+          <h2 id="verdictText" class="verdict-title">Annual cost comparison</h2>
         </div>
         <span id="breakEvenPill" class="breakeven-pill">Break-even: —</span>
       </div>
@@ -890,7 +889,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v004';
+const RELEASE = 'v005';
 </script>
 <script>
 'use strict';
